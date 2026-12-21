@@ -167,7 +167,7 @@ body.parete .solo-op{display:none!important}
   </nav>
   <section id="kpi"></section>
   <main>
-    <div id="standby"><img src="icon-512.png" alt=""><h2 class="cond">NESSUN EVENTO IN CORSO</h2>
+    <div id="standby"><img src="radar.png" alt=""><h2 class="cond">NESSUN EVENTO IN CORSO</h2>
       <p>USAR-SITREP è in attesa. Quando in SGO USAR viene aperto un evento, il quadro di situazione compare qui da solo.</p>
       <p class="solo-op" id="sbArch" style="font-size:.85rem"></p></div>
     <div class="tab on" id="tteam">
@@ -222,7 +222,7 @@ body.parete .solo-op{display:none!important}
    Senza API_URL (o con ?demo nell'indirizzo) mostra dati di esempio.
    ===================================================================== */
 const VERSIONE = "2.0", REVISIONE = "21/12/2026";
-const CONFIG = { API_URL:"https://script.google.com/macros/s/AKfycbz71lFPLRZFelJ5A7ODc9TL76IUJFgTdw7J5MqYdP0Pn49jD9in5df-xJhp8UTY9h7Z/exec" , SGO_URL:"https://usarsardegna.github.io/sgo-usar/" };
+const CONFIG = { API_URL:"" , SGO_URL:"https://usarsardegna.github.io/sgo-usar/" };
 const DEMO = !CONFIG.API_URL || /[?&]demo/.test(location.search);
 const $ = (s,r=document)=>r.querySelector(s), $$ = (s,r=document)=>[...r.querySelectorAll(s)];
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -516,7 +516,7 @@ function ruolo(){ const b=$("#ruoloB"), M={admin:["ADMIN","#4a1f1f","#ff8a80"], 
 function chiediPin(err){
   if($("#ovPin")) return;
   const o = document.createElement("div"); o.className="ov"; o.id="ovPin";
-  o.innerHTML = `<div class="dlg"><div class="logos" style="justify-content:center;margin-bottom:.6rem"><img src="logo-vvf.png" alt=""><img src="icon-192.png" alt="" style="width:3.6rem;height:3.6rem"><img src="logo-usar.png" alt=""></div>
+  o.innerHTML = `<div class="dlg"><div class="logos" style="justify-content:center;margin-bottom:.6rem"><img src="logo-vvf.png" alt=""><img src="radar.png" alt="" style="width:3.6rem;height:3.6rem"><img src="logo-usar.png" alt=""></div>
     <h2 class="cond" style="text-align:center">USAR-SITREP</h2><div id="lgCorpo"></div></div>`;
   document.body.appendChild(o);
   passoPin(err);
@@ -584,7 +584,7 @@ function info(){ finestra(`<h2 class="cond">USAR-SITREP</h2><p><b>SITuation REPo
 async function finestraInvio(tipo, id){
   if(!id) return;
   const amb = S.imp.ambito||"", cons = amb==="COMANDO CA" ? "COMANDOCA" : amb==="REGIONALE" ? "SAR01" : "";
-  const dest = DEMO ? [{k:"SAR01",nome:"INTERVENTO USAR SAR_01"},{k:"COMANDOCA",nome:"INTERVENTO USAR COMANDO CA"},{k:"SGO",nome:"Canale SGO USAR"}] : (S.dest||[]);
+  const dest = DEMO ? [{k:"SAR01",nome:"INTERVENTO USAR SAR_01"},{k:"COMANDOCA",nome:"INTERVENTO USAR COMANDO CA"}] : (S.dest||[]);
   const titolo = tipo==="team" ? "📣 Link al capo team · "+id : "📍 Chiedi le coordinate · sito "+id;
   const spiega = tipo==="team" ? "Il capo team apre il link dal telefono e tocca: <b>SIAMO PARTITI · CONFERMO L'ORARIO · NUOVO ORARIO · ARRIVATI AL CRS</b>. La dashboard si aggiorna da sola."
                               : "Chi è sul sito apre il link e tocca <b>INVIA LA POSIZIONE DEL SITO</b>: il telefono manda le coordinate GPS e il sito compare sulla mappa.";
@@ -625,7 +625,7 @@ async function miniApi(dati){
 }
 async function miniPagina(azione){
   $("#app").hidden = true; const M = $("#mini"); M.hidden = false; document.title = "USAR-SITREP";
-  const testa = `<div class="hd"><img src="logo-vvf.png" alt=""><img src="logo-usar.png" alt=""><div class="vvf cond" style="flex:1"><b>VIGILI DEL FUOCO</b><span>USAR M SARDEGNA</span></div><img src="icon-192.png" alt="USAR-SITREP"></div>`;
+  const testa = `<div class="hd"><img src="logo-vvf.png" alt=""><img src="logo-usar.png" alt=""><div class="vvf cond" style="flex:1"><b>VIGILI DEL FUOCO</b><span>USAR M SARDEGNA</span></div><img src="radar.png" alt="USAR-SITREP"></div>`;
   const piede = `<p style="text-align:center;font-size:.75rem;color:#8b98a5;margin-top:1.5rem">USAR-SITREP · Ideata e realizzata da Alessio Corvino</p>`;
   if(!MINI) M.innerHTML = testa+`<div class="vuoto">Apro…</div>`;
   try{ MINI = await miniApi(Object.assign({azione:"link"}, azione||{})); if(azione && azione.azione==="linkAgg" && MINI.ok) toast("✅ Inviato all'UCC"); }
