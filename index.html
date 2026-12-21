@@ -222,7 +222,7 @@ body.parete .solo-op{display:none!important}
    Senza API_URL (o con ?demo nell'indirizzo) mostra dati di esempio.
    ===================================================================== */
 const VERSIONE = "2.0", REVISIONE = "21/12/2026";
-const CONFIG = { API_URL:"" , SGO_URL:"https://usarsardegna.github.io/sgo-usar/" };
+const CONFIG = { API_URL:"https://script.google.com/macros/s/AKfycbz71lFPLRZFelJ5A7ODc9TL76IUJFgTdw7J5MqYdP0Pn49jD9in5df-xJhp8UTY9h7Z/exec" , SGO_URL:"https://usarsardegna.github.io/sgo-usar/" };
 const DEMO = !CONFIG.API_URL || /[?&]demo/.test(location.search);
 const $ = (s,r=document)=>r.querySelector(s), $$ = (s,r=document)=>[...r.querySelectorAll(s)];
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
