@@ -32,6 +32,7 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:.9rem 1.1rem;padding:.
 .meteo{display:flex;align-items:center;gap:.8rem;padding:.35rem .8rem;border-radius:.6rem;background:var(--p3);text-decoration:none;color:inherit}
 .meteo .t{font-size:1.4rem;font-weight:800}.meteo small{display:block;font-size:.72rem;color:var(--mu)}
 .meteo .w{padding-left:.8rem;border-left:1px solid var(--ln)}
+.meteo .ic{font-size:2rem;line-height:1}.meteo .wr{color:#ffb300;font-weight:800}
 .sp{flex:1 1 1rem}
 .live{display:flex;align-items:center;gap:.45rem;font-size:.78rem;color:var(--mu2);padding:.35rem .7rem;border-radius:.5rem;background:var(--p3)}
 .dot{width:.6rem;height:.6rem;border-radius:50%;background:var(--ok)}.dot.ko{background:#ff5252}
@@ -50,6 +51,9 @@ select.ev{min-height:2.6rem;max-width:22rem;border-radius:.5rem;border:1px solid
 .k small{display:block;font-size:.7rem;color:var(--mu);letter-spacing:.05em;text-transform:uppercase}
 .k b{font-size:2rem;font-weight:800;line-height:1.1}.k span{font-size:.75rem;color:var(--mu);margin-left:.35rem}
 main{flex:1;min-height:0;padding:.8rem 1.4rem .6rem;display:flex;flex-direction:column}
+#standby{display:none;flex:1;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.8rem;padding:2rem 1rem}
+#standby.on{display:flex}#standby img{width:9rem;height:9rem;opacity:.9}
+#standby h2{margin:0;font-size:2.2rem}#standby p{margin:0;color:var(--mu2);max-width:36rem}
 .tab{display:none;flex:1;min-height:0}.tab.on{display:flex;flex-wrap:wrap;gap:.9rem;align-content:stretch}
 .card{background:var(--p2);border:1px solid var(--ln);border-radius:.8rem;padding:.9rem 1rem;min-width:0;display:flex;flex-direction:column;min-height:0}
 .card h2{margin:0;font-size:1.35rem;font-weight:800}
@@ -82,7 +86,7 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;border:1px solid va
 .btn{min-height:2.75rem;padding:0 1rem;border-radius:.5rem;border:1px solid var(--ln);background:var(--p4);font-weight:700;font-size:.85rem}
 .btn.r{background:var(--red);border-color:var(--red);color:#fff}.btn.g{background:#2e7d32;border-color:#2e7d32;color:#fff}
 /* siti */
-#map{flex:1;min-height:22rem;border-radius:.6rem;background:#121a21}
+#map{flex:1;min-height:14rem;border-radius:.6rem;background:#121a21}
 .leaflet-container{font-family:inherit}
 .lbl-set{background:rgba(14,19,24,.75)!important;border:none!important;box-shadow:none!important;color:#fff!important;font-weight:800;font-size:.8rem;letter-spacing:.06em}.lbl-set:before{display:none}
 .mk{display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -151,13 +155,16 @@ body.parete .solo-op{display:none!important}
   </nav>
   <section id="kpi"></section>
   <main>
+    <div id="standby"><img src="icon-512.png" alt=""><h2 class="cond">NESSUN EVENTO IN CORSO</h2>
+      <p>USAR-SITREP è in attesa. Quando in SGO USAR viene aperto un evento, il quadro di situazione compare qui da solo.</p>
+      <p class="solo-op" id="sbArch" style="font-size:.85rem"></p></div>
     <div class="tab on" id="tteam">
       <div class="card" style="flex:999 1 40rem">
         <div class="row" style="align-items:center;margin-bottom:.4rem">
           <h2 class="cond">TEAM IN ARRIVO · Scheda squadra (SGO 12)</h2><div class="sp"></div>
           <div class="legenda" id="legT"></div>
         </div>
-        <div class="scroll" id="gantt"></div>
+        <div class="scroll" id="gantt" style="overflow-x:hidden"></div>
         <div class="legenda" style="margin-top:.5rem"><span><b style="color:#ff5252">|</b> ora attuale</span><span>Barra = dalla scheda ricevuta all'arrivo previsto (A16/A17)</span><span>Arrivo al CRS segnato dall'admin</span></div>
         <h3 class="cond" style="margin:.9rem 0 .4rem;font-size:1.15rem">RISORSE · per pianificare i siti</h3>
         <div id="risorse"></div>
@@ -201,8 +208,8 @@ body.parete .solo-op{display:none!important}
    CONFIG.API_URL → motore Apps Script "USAR-SITREP – MOTORE"
    Senza API_URL (o con ?demo nell'indirizzo) mostra dati di esempio.
    ===================================================================== */
-const VERSIONE = "1.1", REVISIONE = "21/12/2026";
-const CONFIG = { API_URL:"https://script.google.com/macros/s/AKfycbz71lFPLRZFelJ5A7ODc9TL76IUJFgTdw7J5MqYdP0Pn49jD9in5df-xJhp8UTY9h7Z/exec" , SGO_URL:"https://usarsardegna.github.io/sgo-usar/" };
+const VERSIONE = "1.2", REVISIONE = "21/12/2026";
+const CONFIG = { API_URL:"" , SGO_URL:"https://usarsardegna.github.io/sgo-usar/" };
 const DEMO = !CONFIG.API_URL || /[?&]demo/.test(location.search);
 const $ = (s,r=document)=>r.querySelector(s), $$ = (s,r=document)=>[...r.querySelectorAll(s)];
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -211,7 +218,8 @@ function toast(t){ const x=$("#toast"); x.textContent=t; x.style.display="block"
 
 const VK = (location.hash.match(/[#&]v=([\w-]+)/)||[])[1] || "";
 let TOKEN = store.get("sr.tk"), RUOLO = store.get("sr.ruolo")||"", NOME = store.get("sr.nome")||"";
-let S = {eventi:[], ev:store.get("sr.ev")||"", docs:[], imp:{}, visore:""};
+let S = {eventi:[], ev:"", docs:[], imp:{}, visore:""};
+let SCELTO = "";   // evento scelto a mano dall'archivio (non si ricorda alla riapertura)
 let TAB = "team", SELT = null, SELS = null, FMOD = "TUTTI", FSET = "TUTTI", ERR = 0, ULTIMO = 0;
 if(VK){ RUOLO = "visore"; document.body.classList.add("parete"); }
 
@@ -223,10 +231,13 @@ const PALETTE = ["#9575cd","#4fc3f7","#ef5350","#66bb6a","#ffa726","#f06292","#2
 const MODS = {"12":["FACT SHEET","#263238","#b0bec5"],"13":["ASSEGNAZIONE","#3e2723","#ffab91"],"14":["TRIAGE","#4a1f1f","#ff8a80"],"15":["RAPPORTO SITO","#1d3550","#90caf9"],"16":["ESTRICAZIONE","#1f4224","#a5d6a7"],"09":["DISPERSO","#4a3a10","#ffe082"],"08":["INTERVISTA","#3a2a4a","#ce93d8"],"17":["SITUAZIONE","#123c3c","#80cbc4"]};
 const n = v => { const x = parseFloat(String(v==null?"":v).replace(",", ".")); return isFinite(x) ? x : 0; };
 const si = v => String(v||"").toLowerCase()==="si";
+const ora2 = t => new Date(t).toDateString()===new Date().toDateString() ? hm(t) : dhm(t);   // oggi: solo l'ora; altri giorni: data e ora
 const hm = t => t ? new Date(t).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}) : "--:--";
 const dhm = t => t ? new Date(t).toLocaleString("it-IT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : "";
 function coord(s){ const m = String(s||"").match(/(-?\d+(?:[.,]\d+)?)\s*[,; ]\s*(-?\d+(?:[.,]\d+)?)/); if(!m) return null; const a=n(m[1]), b=n(m[2]); return (Math.abs(a)<=90 && Math.abs(b)<=180 && (a||b)) ? [a,b] : null; }
 function quando(d, h){ if(!h) return null; const base = d || new Date().toISOString().slice(0,10); const t = new Date(base+"T"+String(h).slice(0,5)); return isNaN(t) ? null : t.getTime(); }
+// codice sito come da manuale (A-1, B-2a): "C2", "c 2", "C2 VERSIONE 2" diventano "C-2"
+function idSito(x){ const t = String(x||"").trim(), m = t.match(/^([A-Za-z]{1,3})\s*[-–—_.]?\s*(\d{1,3})([a-z])?(?![a-zA-Z])/); return m ? m[1].toUpperCase()+"-"+m[2]+(m[3]||"") : t.toUpperCase(); }
 function settoreDi(id){ const m = String(id||"").toUpperCase().match(/^([A-Z]+)\s*-/); return m ? m[1] : (String(id||"").toUpperCase().match(/^([A-Z])/)||[])[1] || "?"; }
 function coloreSettore(s){ const c = (S.imp.colori||{})[s]; if(c) return c; const i = s==="?" ? 9 : (s.charCodeAt(0)-65); return PALETTE[((i%10)+10)%10]; }
 function catDi(f){ if(/^[ABCD]$/.test(f.F8||"")) return f.F8; if(n(f.F4)>0) return si(f.F5)?"A":"B"; if(n(f.F6)>0) return "C"; if(n(f.F7)>0) return "D"; return "?"; }
@@ -245,12 +256,15 @@ function calcola(){
             ingresso:f.A18||"", mezzo:f.A19||"", acqua:f.B1||"", cibo:f.B2||"", ref:f.C1||"", radio:f.C12||"", altre:f.A15||"", upd:t.d.upd, f};
   }).sort((a,b)=>(a.arrivo?0:1)-(b.arrivo?0:1) || (a.eta||9e15)-(b.eta||9e15));
   // SITI da triage 14, assegnazione 13, rapporto 15, estricazione 16
-  const sm = {}, sito = id => { id = String(id||"").toUpperCase().trim(); if(!id) return null; return sm[id] || (sm[id] = {id, estr:[]}); };
+  const sm = {}, sito = id => { id = idSito(id); if(!id) return null; return sm[id] || (sm[id] = {id, estr:[]}); };
   D.forEach(d=>{ const f=d.f;
     if(d.mod==="14"){ const s=sito(f.E1); if(s) s.tri=d; }
     if(d.mod==="13"){ const s=sito(f.A0); if(s) s.ass=d; }
     if(d.mod==="15"){ const s=sito(f.E1); if(s) s.rap=d; }
     if(d.mod==="16"){ const s=sito(f.E1); if(s) s.estr.push(d); }
+    // posizione: l'ultima coordinata valida scritta per quel sito (triage, rapporto o assegnazione)
+    const sp = d.mod==="13" ? sm[idSito(f.A0)] : (["14","15"].includes(d.mod) ? sm[idSito(f.E1)] : null), c = coord(d.mod==="13" ? f.A7 : f.E2);
+    if(sp && c) sp.p = c;
   });
   const ord = {A:0,B:1,C:2,D:3,"?":4};
   const siti = Object.values(sm).map(s=>{
@@ -265,7 +279,7 @@ function calcola(){
       team: r.G4 || a.A1 || "", team2: r.G5||"", asr: r.G6 || (a.B1||"").replace("Livello ",""),
       uso: t.E5||a.F8||"", ind: t.E3||r.E3||a.A6||"", tipo: t.F9||a.F9||"", coll: t.F13||"", rischi: r.G9||t.F16||a.B7||"",
       dur: t.F5 ? (si(t.F5)?"< 12 h":"> 12 h") : "", stima: r.G19 ? (r.G18||"")+" "+r.G19 : "",
-      ops: (t.F15||[]).map(x=>String(x).split(":")[0]).join(" "), pos: coord(t.E2)||coord(r.E2)||coord(a.A7),
+      ops: (t.F15||[]).map(x=>String(x).split(":")[0]).join(" "), pos: s.p || null,
       upd: Math.max((s.tri||{}).upd||0,(s.rap||{}).upd||0,(s.ass||{}).upd||0)};
   }).sort((a,b)=>((a.stato==="CHIUSO")-(b.stato==="CHIUSO")) || (ord[a.cat]-ord[b.cat]) || ((b.vivi+b.disp)-(a.vivi+a.disp)) || a.id.localeCompare(b.id));
   return {team, siti};
@@ -275,9 +289,14 @@ function calcola(){
 let Q = {team:[], siti:[]};
 function disegna(){
   Q = calcola();
-  const ev = S.eventi.find(e=>e.id===S.ev);
+  const ev = S.eventi.find(e=>e.id===S.ev), sb = !S.ev;
+  $("#standby").classList.toggle("on", sb); $("#kpi").style.display = sb ? "none" : "";
+  $$(".tab").forEach(x=>x.style.display = sb ? "none" : ""); $$(".tab-b").forEach(b=>b.disabled = sb);
+  const ch = S.eventi.filter(e=>e.stato==="chiuso");
+  $("#sbArch").textContent = ch.length ? "Per consultare un evento chiuso scegli dall'elenco in alto: «Archivio»." : "";
   $("#evTit").innerHTML = ev ? esc("Evento: "+ev.nome+(ev.luogo?" · "+ev.luogo:""))+(ev.tipo==="Esercitazione"?' <span class="badge" style="background:#3a2c08;color:#ffd54f">ESERCITAZIONE</span>':"")+(ev.stato==="chiuso"?' <span class="badge" style="background:#263238;color:#b0bec5">CHIUSO</span>':"") : "Nessun evento aperto in SGO USAR";
-  $("#evSel").innerHTML = S.eventi.map(e=>`<option value="${esc(e.id)}" ${e.id===S.ev?"selected":""}>${esc(e.nome)}${e.stato==="chiuso"?" (chiuso)":""}</option>`).join("") || "<option>Nessun evento</option>";
+  const ap = S.eventi.filter(e=>e.stato!=="chiuso"), opt = e=>`<option value="${esc(e.id)}" ${e.id===S.ev&&SCELTO?"selected":""}>${esc(e.nome)}${e.stato==="chiuso"&&e.inizio?" · "+esc(String(e.inizio).slice(0,10).split("-").reverse().join("/")):""}</option>`;
+  $("#evSel").innerHTML = `<option value="" ${!SCELTO?"selected":""}>● Evento in corso (automatico)</option>`+(ap.length>1?`<optgroup label="Altri eventi aperti">${ap.map(opt).join("")}</optgroup>`:"")+(ch.length?`<optgroup label="Archivio (eventi chiusi)">${ch.map(opt).join("")}</optgroup>`:"");
   disegnaKpi(); disegnaTeam(); disegnaSiti(); disegnaReport(); meteo();
 }
 function disegnaKpi(){
@@ -302,17 +321,20 @@ function disegnaTeam(){
   else {
     const tt = T.flatMap(t=>[t.da, t.eta||t.da, t.arrivo||t.da]).concat([now]);
     let a = Math.min(...tt) - 30*60e3, b = Math.max(...tt) + 60*60e3; if(b-a < 6*3600e3) b = a + 6*3600e3;
-    const pct = v => ((Math.max(a,Math.min(b,v))-a)/(b-a)*100).toFixed(2)+"%";
-    const step = (b-a) > 18*3600e3 ? 3 : (b-a) > 9*3600e3 ? 2 : 1, ticks = [];
-    for(let h=new Date(a); h<=b; h=new Date(h.getTime()+3600e3)){ if(h.getMinutes()) h.setMinutes(60,0,0); if(h.getHours()%step===0 && h<=b) ticks.push(h.getTime()); }
+    const pct = v => ((Math.max(a,Math.min(b,v))-a)/(b-a)*100).toFixed(2)+"%", P = v => (Math.max(a,Math.min(b,v))-a)/(b-a)*100;
+    // al massimo 7 tacche: 1, 2, 3, 6, 12 ore o giorni interi; con più giorni compare anche la data
+    const st = [1,2,3,6,12,24,48,96].map(h=>h*3600e3).find(x=>(b-a)/x<=7) || 192*3600e3, ticks = [];
+    const multi = new Date(a).toDateString()!==new Date(b).toDateString(), m0 = new Date(a); m0.setHours(0,0,0,0);
+    for(let x=m0.getTime(); x<=b; x+=st) if(x>=a) ticks.push(x);
+    const lab = x => { const d=new Date(x), g=d.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit"}); return st>=864e5 ? g : multi ? g+" "+hm(x) : hm(x); };
     if(!SELT || !T.some(t=>t.id===SELT)) SELT = T[0].id;
-    $("#gantt").innerHTML = `<div class="gantt-h"><div></div><div class="ax">${ticks.map(x=>`<span style="left:${pct(x)}">${hm(x)}</span>`).join("")}</div></div>`+
+    $("#gantt").innerHTML = `<div class="gantt-h"><div></div><div class="ax">${ticks.map(x=>`<span style="left:${pct(x)};white-space:nowrap">${lab(x)}</span>`).join("")}</div></div>`+
       T.map(t=>{ const c=TST[t.st], fine=t.arrivo||t.eta||now, prog = t.arrivo?100:Math.max(0,Math.min(100,(now-t.da)/Math.max(1,(fine-t.da))*100));
         return `<button class="trow ${t.id===SELT?"sel":""}" data-team="${esc(t.id)}" style="--c:${c[0]};--cs:${c[2]}">
           <div><div class="n">${esc(t.id)} <span class="badge ${t.st==="ETA SUPERATO"?"blink":""}" style="background:${c[0]};color:${c[1]}">${t.st}</span></div>
           <div class="d">${t.pers} op. · ${t.k9} K9${t.prov?" · "+esc(t.prov):""}</div></div>
           <div class="trk"><div class="bar" style="left:${pct(t.da)};width:calc(${pct(fine)} - ${pct(t.da)})"><i style="width:${prog.toFixed(0)}%"></i></div>
-          <span class="eta" style="left:${pct(fine)}">${t.arrivo?"arrivato "+hm(t.arrivo):t.eta?"ETA "+hm(t.eta):"ETA non indicato"}</span>
+          <span class="eta" style="left:${pct(fine)};${P(fine)>72?"transform:translateX(calc(-100% - .8rem))":""}">${t.arrivo?"arrivato "+ora2(t.arrivo):t.eta?"ETA "+ora2(t.eta):"ETA non indicato"}</span>
           <div class="now" style="left:${pct(now)}"></div></div></button>`; }).join("");
   }
   // risorse
@@ -327,7 +349,7 @@ function disegnaTeam(){
     <small style="font-size:.7rem;color:var(--mu);letter-spacing:.06em">TEAM SELEZIONATO</small>
     <div class="row" style="align-items:center;margin:.2rem 0 .5rem"><b class="cond" style="font-size:1.8rem">${esc(t.id)}</b><span class="badge" style="background:${c[0]};color:${c[1]}">${t.st}</span></div>
     <div style="font-size:.85rem;color:var(--mu2);margin-bottom:.5rem">${esc(t.nome)}${t.prov?" · "+esc(t.prov):""}${t.assetto?" · assetto "+esc(t.assetto):""}</div>
-    <div class="box3"><div>Scheda ricevuta<b>${hm(t.da)}</b></div><div>Arrivo previsto<b style="color:${t.st==="ETA SUPERATO"?"#ffb300":"inherit"}">${t.eta?hm(t.eta):"—"}</b></div><div>Arrivato al CRS<b style="color:#81c784">${t.arrivo?hm(t.arrivo):"—"}</b></div></div>
+    <div class="box3"><div>Scheda ricevuta<b>${ora2(t.da)}</b></div><div>Arrivo previsto<b style="color:${t.st==="ETA SUPERATO"?"#ffb300":"inherit"}">${t.eta?ora2(t.eta):"—"}</b></div><div>Arrivato al CRS<b style="color:#81c784">${t.arrivo?ora2(t.arrivo):"—"}</b></div></div>
     <div style="font-size:.82rem;color:var(--mu2);margin:.7rem 0">Ingresso: <b>${esc(t.ingresso||"—")}</b>${t.mezzo?" · "+esc(t.mezzo):""}<br>Autonomia acqua/cibo: <b>${esc(t.acqua||"?")} / ${esc(t.cibo||"?")} gg</b>${t.radio?"<br>Radio: <b>"+esc(t.radio)+"</b>":""}${t.ref?"<br>Referente: <b>"+esc(t.ref)+"</b>":""}</div>
     <div>${t.caps.map(x=>`<span class="chip">${x}</span>`).join("")||'<span style="color:var(--mu);font-size:.8rem">Capacità non indicate</span>'}</div>
     <div class="box3" style="margin-top:.5rem"><div>Personale<b>${t.pers}</b></div><div>Cinofili K9<b>${t.k9}</b></div><div>Strutturisti<b>${t.str}</b></div></div>
@@ -369,7 +391,7 @@ function disegnaSiti(){
     : `<div class="vuoto">Nessun sito: i siti compaiono quando la squadra di valutazione compila il Triage (SGO 14).</div>`;
   const s = Si.find(x=>x.id===SELS);
   $("#sitoSel").innerHTML = !s ? `<span style="color:var(--mu);font-size:.85rem">Tocca un sito sulla mappa o nell'elenco</span>` : `
-    <span class="cat cond" style="width:3rem;height:3rem;border-radius:50%;background:${CAT[s.cat][0]};color:${CAT[s.cat][1]};font-size:1rem">${esc(s.id)}</span>
+    <span class="cat cond" style="width:auto;min-width:3rem;height:2.6rem;padding:0 .7rem;border-radius:1.3rem;white-space:nowrap;background:${CAT[s.cat][0]};color:${CAT[s.cat][1]};font-size:1.1rem">${esc(s.id)}</span>
     <div style="flex:1 1 16rem;font-size:.82rem"><b style="font-size:1rem">${esc(s.uso||"Sito "+s.id)}</b> <span style="color:var(--mu)">· settore ${esc(s.set)} · categoria ${s.cat}${s.dur?" ("+s.dur+")":""}</span><br>
     <span style="color:var(--mu2)">${esc([s.ind,s.tipo,s.coll].filter(Boolean).join(" · "))}${s.ops?" · operazioni "+esc(s.ops):""}${s.stima?" · fine stimata "+esc(s.stima):""}</span>
     ${s.rischi?`<br><span style="color:#ffcc80">Rischi: ${esc(s.rischi)}</span>`:""}${s.pos?"":`<br><span style="color:#ff8a80">Senza coordinate GPS (E2): non è sulla mappa</span>`}</div>
@@ -399,10 +421,10 @@ function sintesi(d){ const f=d.f, c = f.F8||catDi(f);
     case "15": return `Rapporto n.${f.G11||"?"}${f.G6?" · ASR"+f.G6:""}${si(f.G12)?" · SITO COMPLETATO":""} · contatti vivi ${f.G14||0}, dispersi ${f.G13||0}`;
     case "16": return `Vittima n.${f.V1||"?"} ${String(f.V9||"").toUpperCase()}${f.V10?" · lesioni "+f.V10:""}${f.V11?" · a "+f.V11:""}`;
     case "09": return `Scheda disperso n.${f.num||d.num}${si(f.rinv)?" · RINVENUTO":""}${f.loc?" · "+f.loc:""}`;
-    case "08": return `Intervista${f.ndisp?": "+f.ndisp:""}`;
+    case "08": return `Intervista${f.ndisp?" · dispersi dichiarati: "+f.ndisp:""}`;
     case "17": return `Situazione ${f.tipo||""} ${f.s3||""}: ${f.s10||0} siti, ${f.s11a||0} attivi, ${f.s11c||0} chiusi`;
   } return ""; }
-function sitoDi(d){ const f=d.f; return (f.E1||f.A0&&d.mod==="13"&&f.A0||f.idsito||(d.head||{}).sito||"").toUpperCase(); }
+function sitoDi(d){ const f=d.f; return idSito(f.E1||(d.mod==="13"&&f.A0)||f.idsito||(d.head||{}).sito||""); }
 function teamDoc(d){ const f=d.f; return f.F1||f.G4||f.G3||(d.mod==="13"?f.A1:"")||(d.mod==="12"?f.A0:"")||f.idsq||""; }
 function disegnaReport(){
   const R = S.docs.slice().sort((a,b)=>b.upd-a.upd), set = [...new Set(R.map(d=>settoreDi(sitoDi(d))).filter(x=>x!=="?"))].sort();
@@ -418,7 +440,10 @@ function disegnaReport(){
 
 /* ---------------- meteo (Open-Meteo, come SGO e suite) ---------------- */
 let MET = {k:"", t:0};
-const WMO = {0:"sereno",1:"poco nuvoloso",2:"parz. nuvoloso",3:"coperto",45:"nebbia",48:"nebbia",51:"pioviggine",53:"pioviggine",55:"pioviggine",61:"pioggia debole",63:"pioggia",65:"pioggia forte",71:"neve",73:"neve",75:"neve forte",80:"rovesci",81:"rovesci",82:"rovesci forti",95:"temporale",96:"temporale",99:"temporale"};
+// stesse icone e stesse soglie di SGO USAR e della suite
+const WMO={0:["☀️","Sereno"],1:["🌤️","Poco nuvoloso"],2:["⛅","Parz. nuvoloso"],3:["☁️","Coperto"],45:["🌫️","Nebbia"],48:["🌫️","Nebbia"],
+  51:["🌦️","Pioviggine"],53:["🌦️","Pioviggine"],55:["🌧️","Pioviggine forte"],61:["🌧️","Pioggia debole"],63:["🌧️","Pioggia"],65:["🌧️","Pioggia forte"],
+  71:["🌨️","Neve"],73:["🌨️","Neve"],75:["❄️","Neve forte"],80:["🌦️","Rovesci"],81:["🌧️","Rovesci"],82:["⛈️","Rovesci forti"],95:["⛈️","Temporale"],96:["⛈️","Temporale con grandine"],99:["⛈️","Temporale con grandine"]};
 const DIR = g => ["N","NE","E","SE","S","SO","O","NO"][Math.round(((g%360)+360)%360/45)%8];
 async function meteo(){
   const ev = S.eventi.find(e=>e.id===S.ev) || {}, pos = (Q.siti.find(s=>s.pos)||{}).pos || coord((S.docs.find(d=>d.mod==="12"&&coord(d.f.C13))||{f:{}}).f.C13);
@@ -426,16 +451,20 @@ async function meteo(){
   if(k===MET.k && Date.now()-MET.t < 10*60e3) return; MET = {k, t:Date.now()};
   try{
     let lat, lon, nome = ev.luogo||"";
-    if(pos){ [lat,lon] = pos; } else if(ev.luogo){ const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=it&country=IT&name="+encodeURIComponent(ev.luogo))).json(); const r=(g.results||[])[0]; if(r){ lat=r.latitude; lon=r.longitude; nome=r.name+(r.admin2?" ("+r.admin2+")":""); } }
-    if(lat==null){ lat=39.2238; lon=9.1217; nome = nome||"Cagliari"; }
-    const m = DEMO ? {current:{temperature_2m:14,weather_code:2,wind_speed_10m:22,wind_direction_10m:315,wind_gusts_10m:38,relative_humidity_2m:72}} :
-      await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone=Europe%2FRome`)).json();
-    const c = m.current||{};
+    if(pos){ [lat,lon] = pos; } else if(ev.luogo && !DEMO){ const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=it&country=IT&name="+encodeURIComponent(ev.luogo))).json(); const r=(g.results||[])[0]; if(r){ lat=r.latitude; lon=r.longitude; nome=r.name+(r.admin2?" ("+r.admin2+")":""); } }
+    if(lat==null){ lat=39.2238; lon=9.1217; nome = nome||"CAGLIARI"; }
+    const m = DEMO ? {current:{temperature_2m:14,weather_code:2,wind_speed_10m:22,wind_direction_10m:315,wind_gusts_10m:38,relative_humidity_2m:72},hourly:{time:[],precipitation_probability:[]}} :
+      await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=precipitation_probability&forecast_hours=4&wind_speed_unit=kmh&timezone=Europe%2FRome`)).json();
+    const c = m.current||{}, w = WMO[c.weather_code]||["🌡️","—"], forte = c.wind_gusts_10m>=50;
+    const h = m.hourly||{}, ip = (h.precipitation_probability||[]).findIndex(v=>v>=40), pg = ip>=0 ? {p:h.precipitation_probability[ip], ora:String(h.time[ip]).slice(11,16)} : null;
     $("#meteo").href = `https://www.windy.com/${lat.toFixed(3)}/${lon.toFixed(3)}?${lat.toFixed(3)},${lon.toFixed(3)},11`;
-    $("#meteo").innerHTML = `<div><span class="t cond">${Math.round(c.temperature_2m)}°C</span> <span style="font-size:.8rem;color:var(--mu2)">${WMO[c.weather_code]||""}</span><small>umidità ${c.relative_humidity_2m}%</small></div>
-      <div class="w"><span class="t cond" style="font-size:1.25rem"><span style="display:inline-block;transform:rotate(${(c.wind_direction_10m+180)%360}deg)">↑</span> ${DIR(c.wind_direction_10m)} ${Math.round(c.wind_speed_10m)}</span> <span style="font-size:.75rem;color:var(--mu2)">km/h</span><small style="color:#ffcc80">raffiche ${Math.round(c.wind_gusts_10m)} km/h</small></div>
-      <div class="w" style="font-size:.78rem"><b>${esc(nome||"Luogo evento")}</b><small>${lat.toFixed(4)} N · ${lon.toFixed(4)} E</small><small style="color:#7fb8ff">apri Windy ›</small></div>`;
-  }catch(e){ $("#meteo").textContent = "Meteo non disponibile"; }
+    $("#meteo").title = "Meteo sul luogo dell'evento: apri Windy";
+    $("#meteo").innerHTML = `<span class="ic">${w[0]}</span><div><span class="t cond">${Math.round(c.temperature_2m)}°C</span> <span style="font-size:.8rem;color:var(--mu2)">${w[1]}</span>
+        <small>${pg?`<span class="wr">🌧️ pioggia ${pg.p}% alle ${pg.ora}</span>`:"umidità "+c.relative_humidity_2m+"%"}</small></div>
+      <div class="w"><span class="t cond" style="font-size:1.25rem">💨 <span style="display:inline-block;transform:rotate(${(c.wind_direction_10m+180)%360}deg)">↑</span> ${DIR(c.wind_direction_10m)} ${Math.round(c.wind_speed_10m)}</span> <span style="font-size:.75rem;color:var(--mu2)">km/h</span>
+        <small class="${forte?"wr":""}" style="${forte?"":"color:#ffcc80"}">raffiche ${Math.round(c.wind_gusts_10m)} km/h${forte?" ⚠️":""}</small></div>
+      <div class="w" style="font-size:.78rem"><b>📍 ${esc(nome||"Luogo evento")}</b><small>${lat.toFixed(4)} N · ${lon.toFixed(4)} E</small><small style="color:#7fb8ff">apri Windy ›</small></div>`;
+  }catch(e){ $("#meteo").textContent = "🌦️ Meteo non disponibile"; }
 }
 
 /* ---------------- collegamento al motore ---------------- */
@@ -449,9 +478,9 @@ async function aggiorna(){
   if(DEMO){ if(!VK) RUOLO = "admin"; ruolo(); S = Object.assign(S, demo()); ULTIMO = Date.now(); rete(true,"DEMO · agg. "+hm(ULTIMO)); disegna(); return; }
   if(!TOKEN && !VK) return chiediPin();
   try{
-    const r = await api("stato",{ev:S.ev});
+    const r = await api("stato",{ev:SCELTO});
     if(!r.ok){ if(r.scaduto){ esci(true); return; } throw new Error(r.errore); }
-    S = {eventi:r.eventi, ev:r.ev, docs:r.docs, imp:r.imp||{}, visore:r.visore||""}; store.set("sr.ev", S.ev);
+    if(r.ev!==S.ev){ SELT=SELS=null; FIT=""; } S = {eventi:r.eventi, ev:r.ev, docs:r.docs, imp:r.imp||{}, visore:r.visore||""};
     RUOLO = r.ruolo; ERR = 0; ULTIMO = Date.now(); rete(true, "LIVE · agg. "+new Date().toLocaleTimeString("it-IT")); ruolo(); disegna();
   }catch(e){ ERR++; rete(false, "non collegato"); }
 }
@@ -547,7 +576,7 @@ document.addEventListener("click", e=>{
   if(b.dataset.arr!==undefined && RUOLO==="admin"){ salvaImp({arrivi:{[SELT]: b.dataset.arr==="1" ? Date.now() : 0}}).then(ok=>ok&&toast(b.dataset.arr==="1"?"Arrivo segnato":"Arrivo annullato")); }
 });
 $("#cerca").oninput = disegnaReport;
-$("#evSel").onchange = e=>{ S.ev = e.target.value; store.set("sr.ev",S.ev); SELT=SELS=null; FIT=""; aggiorna(); };
+$("#evSel").onchange = e=>{ SCELTO = e.target.value; SELT=SELS=null; FIT=""; aggiorna(); };
 $("#bParete").onclick = ()=>parete(!PARETE);
 $("#bFull").onclick = ()=>{ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(()=>toast("Schermo intero non disponibile")); };
 $("#bAdmin").onclick = pannelloAdmin; $("#bInfo").onclick = info; $("#bEsci").onclick = ()=>esci(false);
@@ -585,7 +614,8 @@ function demo(){
   doc("15",{E1:"C-2",G4:"SAR-01 NU",G6:"4",G11:"2",G12:"si",G13:"0",G14:"0",cnome:"CS BIANCHI"},45);
   doc("16",{E1:"C-2",V1:"1",V9:"Viva",V10:"Lievi",V11:"Ambulanza",cnome:"CS BIANCHI"},50);
   doc("09",{num:"1",idsito:"A-2",loc:"AULA PIANO TERRA"},85); doc("08",{idsito:"A-2",ndisp:"7 PERSONE PRESENTI AL MOMENTO DELLA SCOSSA"},88);
-  return {eventi:[{id:"EV-DEMO", nome:"SISMA SARDEGNA SUD", tipo:"Esercitazione", luogo:"CAGLIARI", stato:"aperto"}], ev:"EV-DEMO", docs:D,
+  return {eventi:[{id:"EV-DEMO", nome:"SISMA SARDEGNA SUD", tipo:"Esercitazione", luogo:"CAGLIARI", stato:"aperto"},{id:"EV-OLD", nome:"TERREMOTO CAGLIARI", tipo:"Esercitazione", luogo:"CAGLIARI", stato:"chiuso", inizio:"2026-12-16T08:00"}],
+          ev: /[?&]standby/.test(location.search) ? "" : SCELTO==="EV-OLD" ? "EV-OLD" : "EV-DEMO", docs: SCELTO==="EV-OLD" ? [] : D,
           imp: S.imp && S.imp._demo ? S.imp : {_demo:1, ambito:"REGIONALE", arrivi:{"SAR-01 NU": ora-20*60e3}}, visore:""};
 }
 </script>
