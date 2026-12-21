@@ -201,8 +201,8 @@ body.parete .solo-op{display:none!important}
    CONFIG.API_URL → motore Apps Script "USAR-SITREP – MOTORE"
    Senza API_URL (o con ?demo nell'indirizzo) mostra dati di esempio.
    ===================================================================== */
-const VERSIONE = "1.0", REVISIONE = "21/12/2026";
-const CONFIG = { API_URL:"https://script.google.com/macros/s/AKfycbz71lFPLRZFelJ5A7ODc9TL76IUJFgTdw7J5MqYdP0Pn49jD9in5df-xJhp8UTY9h7Z/exec" , SGO_URL:"https://usarsardegna.github.io/sgo-usar/" };
+const VERSIONE = "1.1", REVISIONE = "21/12/2026";
+const CONFIG = { API_URL:"" , SGO_URL:"https://usarsardegna.github.io/sgo-usar/" };
 const DEMO = !CONFIG.API_URL || /[?&]demo/.test(location.search);
 const $ = (s,r=document)=>r.querySelector(s), $$ = (s,r=document)=>[...r.querySelectorAll(s)];
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -467,20 +467,42 @@ function chiediPin(err){
   if($("#ovPin")) return;
   const o = document.createElement("div"); o.className="ov"; o.id="ovPin";
   o.innerHTML = `<div class="dlg"><div class="logos" style="justify-content:center;margin-bottom:.6rem"><img src="logo-vvf.png" alt=""><img src="icon-192.png" alt="" style="width:3.6rem;height:3.6rem"><img src="logo-usar.png" alt=""></div>
-    <h2 class="cond" style="text-align:center">USAR-SITREP</h2><p style="text-align:center">Quadro di situazione per il management.<br>Accesso riservato: scrivi il tuo nome e il PIN.</p>
-    <div class="fld"><label for="lgN">Nome e cognome</label><input class="in" id="lgN" autocomplete="name" value="${esc(NOME)}" style="text-transform:uppercase"></div>
+    <h2 class="cond" style="text-align:center">USAR-SITREP</h2><div id="lgCorpo"></div></div>`;
+  document.body.appendChild(o);
+  passoPin(err);
+}
+function passoPin(err){
+  $("#lgCorpo").innerHTML = `<p style="text-align:center">Quadro di situazione per il management.<br>Accesso riservato: inserisci il PIN.</p>
     <div class="fld"><label for="lgP">PIN</label><input class="in" id="lgP" type="password" inputmode="numeric" autocomplete="off"></div>
     <div id="lgE" style="color:#ff8a80;font-size:.85rem;min-height:1.2rem">${esc(err||"")}</div>
-    <button class="btn r" id="lgOk" style="width:100%;margin-top:.3rem">ENTRA</button></div>`;
-  document.body.appendChild(o);
-  const vai = async()=>{ const nome=$("#lgN").value.trim().toUpperCase(), pin=$("#lgP").value.trim(); if(!nome) return $("#lgE").textContent="Scrivi il tuo nome";
+    <button class="btn r" id="lgOk" style="width:100%;margin-top:.3rem">AVANTI</button>`;
+  const vai = async()=>{ const pin=$("#lgP").value.trim(); if(!pin) return $("#lgE").textContent="Inserisci il PIN";
     $("#lgOk").disabled=true; $("#lgE").textContent="Controllo…";
-    try{ const r = await api("login",{nome,pin}); if(!r.ok){ $("#lgE").textContent=r.errore; $("#lgOk").disabled=false; return; }
-      TOKEN=r.token; RUOLO=r.ruolo; NOME=r.nome; store.set("sr.tk",TOKEN); store.set("sr.ruolo",RUOLO); store.set("sr.nome",NOME); o.remove(); ruolo(); aggiorna();
+    try{ const r = await api("login",{pin}); if(!r.ok){ $("#lgE").textContent=r.errore; $("#lgOk").disabled=false; return; }
+      TOKEN=r.token; RUOLO=r.ruolo; passoNome(r.nomi||[]);   // il token si conserva solo dopo la scelta del nome
     }catch(e){ $("#lgE").textContent="Serve la rete per entrare"; $("#lgOk").disabled=false; } };
-  $("#lgOk").onclick = vai; $("#lgP").onkeydown = e=>{ if(e.key==="Enter") vai(); };
+  $("#lgOk").onclick = vai; $("#lgP").onkeydown = e=>{ if(e.key==="Enter") vai(); }; setTimeout(()=>$("#lgP").focus(),50);
 }
-function esci(scaduto){ TOKEN=null; store.set("sr.tk",null); store.set("sr.ruolo",null); RUOLO=""; ruolo(); chiediPin(scaduto?"Accesso scaduto: rientra con il PIN":""); }
+function passoNome(nomi){
+  $("#lgCorpo").innerHTML = `<p style="text-align:center">Chi sei? Tocca il tuo nome.</p>
+    <input class="in" id="lgC" type="search" placeholder="Cerca: scrivi due lettere del cognome" autocomplete="off" style="margin-bottom:.5rem">
+    <div id="lgL" style="max-height:16rem;overflow:auto;border:1px solid var(--ln);border-radius:.5rem"></div>
+    <details style="margin-top:.6rem"><summary style="cursor:pointer;color:var(--mu2);font-size:.85rem;min-height:2.2rem;display:flex;align-items:center">Non sono in elenco (direttore, DOA, PCU, altri enti…)</summary>
+      <div class="row" style="margin-top:.4rem"><input class="in" id="lgN" placeholder="NOME E COGNOME" style="flex:1;text-transform:uppercase"><button class="btn r" id="lgNOk">ENTRA</button></div></details>
+    <div id="lgE" style="color:#ff8a80;font-size:.85rem;min-height:1.2rem;margin-top:.3rem"></div>`;
+  const lista = () => { const q = $("#lgC").value.trim().toUpperCase(), L2 = nomi.filter(x=>!q || x.n.includes(q));
+    $("#lgL").innerHTML = L2.length ? L2.map(x=>`<button class="pill" data-nome="${esc(x.n)}" style="display:flex;justify-content:space-between;align-items:center;width:100%;border-radius:0;border:none;border-bottom:1px solid var(--ln);min-height:2.8rem;padding:0 .8rem;${x.n===NOME?"background:#1d3550;color:#fff":""}"><span>${esc(x.n)}</span><span style="color:var(--mu);font-size:.72rem">${esc(x.q)}</span></button>`).join("")
+      : `<div class="vuoto" style="padding:1rem">${nomi.length?"Nessun nome trovato":"Elenco non disponibile: usa «Non sono in elenco»"}</div>`; };
+  lista(); $("#lgC").oninput = lista; setTimeout(()=>$("#lgC").focus(),50);
+  const scegli = async nome => { nome = String(nome||"").trim().toUpperCase(); if(!nome) return $("#lgE").textContent="Scrivi il tuo nome";
+    $("#lgE").textContent="Entro…";
+    try{ const r = await api("nome",{nome}); if(!r.ok){ $("#lgE").textContent=r.errore; return; }
+      NOME=r.nome; store.set("sr.nome",NOME); store.set("sr.tk",TOKEN); store.set("sr.ruolo",RUOLO); $("#ovPin").remove(); ruolo(); aggiorna();
+    }catch(e){ $("#lgE").textContent="Serve la rete per entrare"; } };
+  $("#lgL").onclick = e=>{ const b=e.target.closest("[data-nome]"); if(b) scegli(b.dataset.nome); };
+  $("#lgNOk").onclick = ()=>scegli($("#lgN").value); $("#lgN").onkeydown = e=>{ if(e.key==="Enter") scegli($("#lgN").value); };
+}
+function esci(scaduto){ TOKEN=null; store.set("sr.tk",null);  store.set("sr.ruolo",null); RUOLO=""; ruolo(); chiediPin(scaduto?"Accesso scaduto: rientra con il PIN":""); }
 
 /* ---------------- finestre: admin e info ---------------- */
 function finestra(html){ const o=document.createElement("div"); o.className="ov"; o.innerHTML=`<div class="dlg">${html}</div>`; o.addEventListener("click",e=>{ if(e.target===o||e.target.dataset.chiudi!==undefined) o.remove(); }); document.body.appendChild(o); return o; }
