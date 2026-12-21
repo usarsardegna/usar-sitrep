@@ -15,6 +15,7 @@
 :root{--bg:#0e1318;--p1:#141b22;--p2:#182029;--p3:#1d2731;--p4:#22303d;--ln:#2a3440;--tx:#e8edf2;--mu:#9aa7b4;--mu2:#b9c4cf;--red:#c62828;
   --A:#e53935;--B:#fb8c00;--C:#fdd835;--D:#78909c;--ok:#43a047;--blu:#42a5f5;--amb:#ffb300}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{font-size:clamp(13px, .62vw + 5px, 26px)}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;font-size:1rem}
 button{font-family:inherit;cursor:pointer;color:inherit}
@@ -121,6 +122,17 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;paddi
 #toast{position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%);background:#fff;color:#111;font-weight:700;padding:.6rem 1rem;border-radius:.6rem;z-index:3000;display:none;font-size:.9rem}
 .banner{padding:.45rem 1.4rem;font-size:.85rem;font-weight:700}
 .banner.ko{background:#5c1212;color:#ffcdd2}.banner.demo{background:#3a2c08;color:#ffd54f}
+/* mini-pagine capo team e sito (link senza PIN) */
+#mini{max-width:34rem;margin:0 auto;padding:1rem 1rem 2rem;font-size:17px}
+#mini .hd{display:flex;align-items:center;gap:.6rem;margin-bottom:1rem}#mini .hd img{width:3rem;height:3rem;object-fit:contain}
+#mini .cardm{background:var(--p2);border:1px solid var(--ln);border-radius:1rem;padding:1rem 1.1rem;margin-bottom:1rem}
+#mini .big{display:flex;align-items:center;justify-content:center;gap:.7rem;width:100%;min-height:4.6rem;border-radius:1rem;border:none;font-size:1.35rem;font-weight:800;margin-bottom:.8rem;color:#fff;letter-spacing:.02em}
+#mini .big:disabled{opacity:.45}
+#mini .riga{display:flex;justify-content:space-between;gap:.5rem;padding:.45rem 0;border-bottom:1px solid var(--ln);font-size:1rem}#mini .riga:last-child{border:none}
+#mini .ok{color:#81c784;font-weight:800}
+.tag{display:inline-block;font-size:.62rem;font-weight:800;padding:.12rem .4rem;border-radius:.3rem;margin-left:.25rem;vertical-align:middle}
+.dest{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:3rem;padding:0 .9rem;border-radius:.6rem;border:1px solid var(--ln);background:var(--p3);margin-bottom:.45rem;font-weight:700;font-size:.9rem}
+.dest.cons{border-color:#7fb8ff;background:#1d3550}
 /* modalità parete: niente bottoni di gestione */
 body.parete .solo-op{display:none!important}
 @media (max-width:760px){header,nav,main,#kpi,footer{padding-left:.7rem;padding-right:.7rem}.gantt-h,.trow{grid-template-columns:10rem 1fr}.sep{display:none}}
@@ -165,7 +177,7 @@ body.parete .solo-op{display:none!important}
           <div class="legenda" id="legT"></div>
         </div>
         <div class="scroll" id="gantt" style="overflow-x:hidden"></div>
-        <div class="legenda" style="margin-top:.5rem"><span><b style="color:#ff5252">|</b> ora attuale</span><span>Barra = dalla scheda ricevuta all'arrivo previsto (A16/A17)</span><span>Arrivo al CRS segnato dall'admin</span></div>
+        <div class="legenda" style="margin-top:.5rem"><span><b style="color:#ff5252">|</b> ora attuale</span><span>Barra piena = partiti (dal capo team) · tratteggiata = dalla scheda ricevuta</span><span>✔ orario confermato · 🕐 orario cambiato dal capo team</span></div>
         <h3 class="cond" style="margin:.9rem 0 .4rem;font-size:1.15rem">RISORSE · per pianificare i siti</h3>
         <div id="risorse"></div>
       </div>
@@ -200,6 +212,7 @@ body.parete .solo-op{display:none!important}
   </main>
   <footer><span>Iniziativa non ufficiale: non sostituisce la documentazione ufficiale CNVVF · <span id="verF"></span></span><span>Ideata e realizzata da Alessio Corvino</span></footer>
 </div>
+<div id="mini" hidden></div>
 <div id="toast"></div>
 
 <script>
@@ -208,8 +221,8 @@ body.parete .solo-op{display:none!important}
    CONFIG.API_URL → motore Apps Script "USAR-SITREP – MOTORE"
    Senza API_URL (o con ?demo nell'indirizzo) mostra dati di esempio.
    ===================================================================== */
-const VERSIONE = "1.2", REVISIONE = "21/12/2026";
-const CONFIG = { API_URL:"https://script.google.com/macros/s/AKfycbz71lFPLRZFelJ5A7ODc9TL76IUJFgTdw7J5MqYdP0Pn49jD9in5df-xJhp8UTY9h7Z/exec" , SGO_URL:"https://usarsardegna.github.io/sgo-usar/" };
+const VERSIONE = "2.0", REVISIONE = "21/12/2026";
+const CONFIG = { API_URL:"" , SGO_URL:"https://usarsardegna.github.io/sgo-usar/" };
 const DEMO = !CONFIG.API_URL || /[?&]demo/.test(location.search);
 const $ = (s,r=document)=>r.querySelector(s), $$ = (s,r=document)=>[...r.querySelectorAll(s)];
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -217,6 +230,7 @@ const store = {get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){r
 function toast(t){ const x=$("#toast"); x.textContent=t; x.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>x.style.display="none",3200); }
 
 const VK = (location.hash.match(/[#&]v=([\w-]+)/)||[])[1] || "";
+const LK = (location.hash.match(/[#&]t=([^&]+)/)||[])[1] || "";   // link capo team / link sito
 let TOKEN = store.get("sr.tk"), RUOLO = store.get("sr.ruolo")||"", NOME = store.get("sr.nome")||"";
 let S = {eventi:[], ev:"", docs:[], imp:{}, visore:""};
 let SCELTO = "";   // evento scelto a mano dall'archivio (non si ricorda alla riapertura)
@@ -244,15 +258,17 @@ function catDi(f){ if(/^[ABCD]$/.test(f.F8||"")) return f.F8; if(n(f.F4)>0) retu
 
 /* ---------------- dai moduli SGO al quadro ---------------- */
 function calcola(){
-  const D = S.docs.slice().sort((a,b)=>a.upd-b.upd), now = Date.now(), arr = S.imp.arrivi||{};
+  const D = S.docs.slice().sort((a,b)=>a.upd-b.upd), now = Date.now(), I = S.imp||{}, arr = I.arrivi||{}, par = I.partenze||{}, etaL = I.eta||{}, conf = I.conferme||{}, posL = I.pos||{};
   // TEAM dalla scheda 12 (per ogni A0 vale l'ultima)
   const tm = {};
   D.filter(d=>d.mod==="12").forEach(d=>{ const f=d.f, id=(f.A0||f.A2||("Scheda "+d.num)).toUpperCase().trim(); tm[id] = {id, d, f}; });
   const team = Object.values(tm).map(t=>{
-    const f=t.f, eta=quando(f.A16,f.A17), da=t.d.cr||t.d.upd, arrivo=arr[t.id]||0;
+    const f=t.f, etaS=quando(f.A16,f.A17), da=t.d.cr||t.d.upd, arrivo=arr[t.id]||0, partito=par[t.id]||0;
+    // vale l'orario più recente: quello della scheda SGO o quello mandato dal capo team con il link
+    const eL = etaL[t.id], dalLink = eL && eL.at > t.d.upd, eta = dalLink ? eL.t : etaS, conferma = conf[t.id] && (!eL || conf[t.id] > eL.at) ? conf[t.id] : 0;
     const st = arrivo ? "ARRIVATO" : !eta ? "SENZA ETA" : now>eta ? "ETA SUPERATO" : "IN ARRIVO";
     const caps = [["A7","Ricerca tecnica"],["A8","K9"],["A9","Soccorso"],["A10","Sanità"],["A11","NBCR"],["A12","Strutturisti"],["A13","Supporto RDC"],["A14","Supporto UCC"]].filter(c=>si(f[c[0]])).map(c=>c[1]);
-    return {id:t.id, nome:f.A2||"", prov:f.A1||"", pers:n(f.A3), k9:n(f.A4), str:n(f.A12n), assetto:f.A5||"", eta, da, arrivo, st, caps,
+    return {id:t.id, partito, dalLink, etaAt: dalLink ? eL.at : 0, conferma, nome:f.A2||"", prov:f.A1||"", pers:n(f.A3), k9:n(f.A4), str:n(f.A12n), assetto:f.A5||"", eta, da, arrivo, st, caps,
             ingresso:f.A18||"", mezzo:f.A19||"", acqua:f.B1||"", cibo:f.B2||"", ref:f.C1||"", radio:f.C12||"", altre:f.A15||"", upd:t.d.upd, f};
   }).sort((a,b)=>(a.arrivo?0:1)-(b.arrivo?0:1) || (a.eta||9e15)-(b.eta||9e15));
   // SITI da triage 14, assegnazione 13, rapporto 15, estricazione 16
@@ -264,8 +280,10 @@ function calcola(){
     if(d.mod==="16"){ const s=sito(f.E1); if(s) s.estr.push(d); }
     // posizione: l'ultima coordinata valida scritta per quel sito (triage, rapporto o assegnazione)
     const sp = d.mod==="13" ? sm[idSito(f.A0)] : (["14","15"].includes(d.mod) ? sm[idSito(f.E1)] : null), c = coord(d.mod==="13" ? f.A7 : f.E2);
-    if(sp && c) sp.p = c;
+    if(sp && c){ sp.p = c; sp.pAt = d.upd; }
   });
+  // posizione mandata dal sito con il link (vale se più recente del modulo)
+  Object.keys(posL).forEach(id=>{ const s = sm[id]; if(s && (!s.p || posL[id].at > (s.pAt||0))){ s.p = [posL[id].lat, posL[id].lon]; s.pLink = posL[id]; } });
   const ord = {A:0,B:1,C:2,D:3,"?":4};
   const siti = Object.values(sm).map(s=>{
     const t=(s.tri||{}).f||{}, r=(s.rap||{}).f||{}, a=(s.ass||{}).f||{};
@@ -279,7 +297,7 @@ function calcola(){
       team: r.G4 || a.A1 || "", team2: r.G5||"", asr: r.G6 || (a.B1||"").replace("Livello ",""),
       uso: t.E5||a.F8||"", ind: t.E3||r.E3||a.A6||"", tipo: t.F9||a.F9||"", coll: t.F13||"", rischi: r.G9||t.F16||a.B7||"",
       dur: t.F5 ? (si(t.F5)?"< 12 h":"> 12 h") : "", stima: r.G19 ? (r.G18||"")+" "+r.G19 : "",
-      ops: (t.F15||[]).map(x=>String(x).split(":")[0]).join(" "), pos: s.p || null,
+      ops: (t.F15||[]).map(x=>String(x).split(":")[0]).join(" "), pos: s.p || null, pLink: s.pLink || null,
       upd: Math.max((s.tri||{}).upd||0,(s.rap||{}).upd||0,(s.ass||{}).upd||0)};
   }).sort((a,b)=>((a.stato==="CHIUSO")-(b.stato==="CHIUSO")) || (ord[a.cat]-ord[b.cat]) || ((b.vivi+b.disp)-(a.vivi+a.disp)) || a.id.localeCompare(b.id));
   return {team, siti};
@@ -306,7 +324,7 @@ function disegnaKpi(){
   const K = [["Team",T.length,T.filter(t=>t.arrivo).length+" arrivati","#42a5f5"],
     ["Personale",tot,sul+" sul posto","#42a5f5"],
     ["ETA superato",T.filter(t=>t.st==="ETA SUPERATO").length,"da aggiornare","#ffb300"],
-    ["Siti",Si.length,ap.length+" aperti","#9aa7b4"],
+    ["Siti",Si.length,ap.length+" aperti"+(ap.filter(s=>!s.pos).length?" · "+ap.filter(s=>!s.pos).length+" no GPS":""),"#9aa7b4"],
     ["Priorità A",ap.filter(s=>s.cat==="A").length,"aperti","#e53935"],
     ["Vivi confermati",ap.reduce((a,s)=>a+s.vivi,0),"sotto macerie","#e53935"],
     ["Dispersi",ap.reduce((a,s)=>a+s.disp,0),"presunti","#fb8c00"],
@@ -329,12 +347,12 @@ function disegnaTeam(){
     const lab = x => { const d=new Date(x), g=d.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit"}); return st>=864e5 ? g : multi ? g+" "+hm(x) : hm(x); };
     if(!SELT || !T.some(t=>t.id===SELT)) SELT = T[0].id;
     $("#gantt").innerHTML = `<div class="gantt-h"><div></div><div class="ax">${ticks.map(x=>`<span style="left:${pct(x)};white-space:nowrap">${lab(x)}</span>`).join("")}</div></div>`+
-      T.map(t=>{ const c=TST[t.st], fine=t.arrivo||t.eta||now, prog = t.arrivo?100:Math.max(0,Math.min(100,(now-t.da)/Math.max(1,(fine-t.da))*100));
+      T.map(t=>{ const c=TST[t.st], ini=t.partito||t.da, fine=t.arrivo||t.eta||now, prog = t.arrivo?100:Math.max(0,Math.min(100,(now-ini)/Math.max(1,(fine-ini))*100));
         return `<button class="trow ${t.id===SELT?"sel":""}" data-team="${esc(t.id)}" style="--c:${c[0]};--cs:${c[2]}">
           <div><div class="n">${esc(t.id)} <span class="badge ${t.st==="ETA SUPERATO"?"blink":""}" style="background:${c[0]};color:${c[1]}">${t.st}</span></div>
-          <div class="d">${t.pers} op. · ${t.k9} K9${t.prov?" · "+esc(t.prov):""}</div></div>
-          <div class="trk"><div class="bar" style="left:${pct(t.da)};width:calc(${pct(fine)} - ${pct(t.da)})"><i style="width:${prog.toFixed(0)}%"></i></div>
-          <span class="eta" style="left:${pct(fine)};${P(fine)>72?"transform:translateX(calc(-100% - .8rem))":""}">${t.arrivo?"arrivato "+ora2(t.arrivo):t.eta?"ETA "+ora2(t.eta):"ETA non indicato"}</span>
+          <div class="d">${t.pers} op. · ${t.k9} K9${t.partito?" · 🚒 partiti "+ora2(t.partito):t.prov?" · "+esc(t.prov):""}</div></div>
+          <div class="trk"><div class="bar" style="left:${pct(ini)};width:calc(${pct(fine)} - ${pct(ini)});${t.partito?"":"border-style:dashed"}"><i style="width:${prog.toFixed(0)}%"></i></div>
+          <span class="eta" style="left:${pct(fine)};${P(fine)>72?"transform:translateX(calc(-100% - .8rem))":""}">${t.arrivo?"arrivato "+ora2(t.arrivo):t.eta?"ETA "+ora2(t.eta)+(t.conferma?" ✔":t.dalLink?" 🕐":""):"ETA non indicato"}</span>
           <div class="now" style="left:${pct(now)}"></div></div></button>`; }).join("");
   }
   // risorse
@@ -349,13 +367,14 @@ function disegnaTeam(){
     <small style="font-size:.7rem;color:var(--mu);letter-spacing:.06em">TEAM SELEZIONATO</small>
     <div class="row" style="align-items:center;margin:.2rem 0 .5rem"><b class="cond" style="font-size:1.8rem">${esc(t.id)}</b><span class="badge" style="background:${c[0]};color:${c[1]}">${t.st}</span></div>
     <div style="font-size:.85rem;color:var(--mu2);margin-bottom:.5rem">${esc(t.nome)}${t.prov?" · "+esc(t.prov):""}${t.assetto?" · assetto "+esc(t.assetto):""}</div>
-    <div class="box3"><div>Scheda ricevuta<b>${ora2(t.da)}</b></div><div>Arrivo previsto<b style="color:${t.st==="ETA SUPERATO"?"#ffb300":"inherit"}">${t.eta?ora2(t.eta):"—"}</b></div><div>Arrivato al CRS<b style="color:#81c784">${t.arrivo?ora2(t.arrivo):"—"}</b></div></div>
+    <div class="box3"><div>${t.partito?"🚒 Partiti":"Scheda ricevuta"}<b>${ora2(t.partito||t.da)}</b></div><div>Arrivo previsto<b style="color:${t.st==="ETA SUPERATO"?"#ffb300":"inherit"}">${t.eta?ora2(t.eta):"—"}</b></div><div>Arrivato al CRS<b style="color:#81c784">${t.arrivo?ora2(t.arrivo):"—"}</b></div></div>
+    <div style="font-size:.75rem;color:var(--mu);margin-top:.35rem">${t.conferma?"✔ Orario confermato dal capo team alle "+ora2(t.conferma):t.dalLink?"🕐 Orario cambiato dal capo team alle "+ora2(t.etaAt):"Orario dalla scheda SGO 12 (A16/A17)"}</div>
     <div style="font-size:.82rem;color:var(--mu2);margin:.7rem 0">Ingresso: <b>${esc(t.ingresso||"—")}</b>${t.mezzo?" · "+esc(t.mezzo):""}<br>Autonomia acqua/cibo: <b>${esc(t.acqua||"?")} / ${esc(t.cibo||"?")} gg</b>${t.radio?"<br>Radio: <b>"+esc(t.radio)+"</b>":""}${t.ref?"<br>Referente: <b>"+esc(t.ref)+"</b>":""}</div>
     <div>${t.caps.map(x=>`<span class="chip">${x}</span>`).join("")||'<span style="color:var(--mu);font-size:.8rem">Capacità non indicate</span>'}</div>
     <div class="box3" style="margin-top:.5rem"><div>Personale<b>${t.pers}</b></div><div>Cinofili K9<b>${t.k9}</b></div><div>Strutturisti<b>${t.str}</b></div></div>
     ${t.altre?`<div style="font-size:.8rem;color:var(--mu2);margin-top:.6rem">Altre capacità: ${esc(t.altre)}</div>`:""}
-    ${RUOLO==="admin"?`<div class="row solo-op" style="margin-top:.9rem">${t.arrivo?`<button class="btn" data-arr="0">Annulla arrivo</button>`:`<button class="btn g" data-arr="1">✔ Segna ARRIVATO al CRS</button>`}</div>`:""}
-    ${t.st==="ETA SUPERATO"?`<div style="margin-top:.8rem;padding:.6rem .7rem;border-radius:.5rem;background:rgba(255,179,0,.12);border:1px solid #6b5000;font-size:.82rem">⚠️ L'arrivo previsto è passato. Il capo team aggiorna A16/A17 nella sua scheda SGO 12 e la dashboard si corregge da sola.</div>`:""}`; })();
+    ${RUOLO==="admin"?`<div class="row solo-op" style="margin-top:.9rem">${t.arrivo?`<button class="btn" data-arr="0">Annulla arrivo</button>`:`<button class="btn g" data-arr="1">✔ Segna ARRIVATO al CRS</button><button class="btn" data-invio="team">📣 Link capo team / promemoria</button>`}</div>`:""}
+    ${t.st==="ETA SUPERATO"?`<div style="margin-top:.8rem;padding:.6rem .7rem;border-radius:.5rem;background:rgba(255,179,0,.12);border:1px solid #6b5000;font-size:.82rem">⚠️ L'arrivo previsto è passato e il team non risulta arrivato. ${RUOLO==="admin"?"Manda il <b>promemoria</b> al capo team: dal link conferma o cambia l'orario, oppure dice che è arrivato.":"L'admin può mandare il promemoria al capo team."}</div>`:""}`; })();
 }
 let MAP=null, LAY=null, SLAY=null, FIT="";
 function creaMappa(){
@@ -384,7 +403,7 @@ function disegnaSiti(){
     return `<button class="sito ${s.id===SELS?"sel":""} ${s.stato==="CHIUSO"?"chiuso":""}" data-sito="${esc(s.id)}">
       <span class="cat cond" style="background:${c[0]};color:${c[1]}">${s.cat}</span>
       <div style="flex:1;min-width:0"><div><b style="font-size:.95rem">${esc(s.id)}</b> <span style="font-size:.82rem;color:#cfd8e0">${esc(s.uso||s.ind)}</span>
-      <span class="badge" style="background:${coloreSettore(s.set)};color:#111;margin-left:.2rem">${esc(s.set)}</span></div>
+      <span class="badge" style="background:${coloreSettore(s.set)};color:#111;margin-left:.2rem">${esc(s.set)}</span>${!s.pos&&s.stato!=="CHIUSO"?'<span class="tag" style="background:#5c1212;color:#ffcdd2">SENZA GPS</span>':""}</div>
       <div style="font-size:.75rem;color:var(--mu);margin-top:.1rem">Team: <span style="color:var(--tx)">${esc(s.team||"—")}</span>${s.asr?" · ASR"+esc(s.asr):""}${s.ev+s.ed?` · estratti ${s.ev} vivi${s.ed?", "+s.ed+" dec.":""}`:""}</div></div>
       <div class="nums"><div><b style="color:#ef5350">${s.vivi}</b>vivi</div><div><b style="color:#ffb74d">${s.disp}</b>disp.</div><div><b style="color:#b0bec5">${s.dec}</b>dec.</div></div>
       <span class="st" style="background:${st[1]};color:${st[0]}">${s.stato}</span></button>`; }).join("")
@@ -394,7 +413,8 @@ function disegnaSiti(){
     <span class="cat cond" style="width:auto;min-width:3rem;height:2.6rem;padding:0 .7rem;border-radius:1.3rem;white-space:nowrap;background:${CAT[s.cat][0]};color:${CAT[s.cat][1]};font-size:1.1rem">${esc(s.id)}</span>
     <div style="flex:1 1 16rem;font-size:.82rem"><b style="font-size:1rem">${esc(s.uso||"Sito "+s.id)}</b> <span style="color:var(--mu)">· settore ${esc(s.set)} · categoria ${s.cat}${s.dur?" ("+s.dur+")":""}</span><br>
     <span style="color:var(--mu2)">${esc([s.ind,s.tipo,s.coll].filter(Boolean).join(" · "))}${s.ops?" · operazioni "+esc(s.ops):""}${s.stima?" · fine stimata "+esc(s.stima):""}</span>
-    ${s.rischi?`<br><span style="color:#ffcc80">Rischi: ${esc(s.rischi)}</span>`:""}${s.pos?"":`<br><span style="color:#ff8a80">Senza coordinate GPS (E2): non è sulla mappa</span>`}</div>
+    ${s.rischi?`<br><span style="color:#ffcc80">Rischi: ${esc(s.rischi)}</span>`:""}${s.pos?(s.pLink?`<br><span style="color:#81c784">📍 Posizione inviata dal sito alle ${ora2(s.pLink.at)}${s.pLink.acc?" (± "+s.pLink.acc+" m)":""}</span>`:""):`<br><span style="color:#ff8a80">Senza coordinate GPS (E2): non è sulla mappa</span>`}</div>
+    ${RUOLO==="admin"&&!s.pos&&s.stato!=="CHIUSO"?`<button class="btn r solo-op" data-invio="sito">📍 Chiedi coordinate</button>`:""}
     ${s.pos?`<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${s.pos[0]},${s.pos[1]}">Apri navigatore</a>`:""}`;
   // mappa
   creaMappa(); if(!MAP) return;
@@ -475,12 +495,13 @@ async function api(azione, dati){
 function rete(ok, testo){ $("#netDot").className = "dot"+(ok?"":" ko"); $("#netTx").textContent = testo;
   $("#banner").innerHTML = DEMO ? `<div class="banner demo">DATI DI ESEMPIO · la pagina non è ancora collegata al motore</div>` : (!ok && ERR>=2 ? `<div class="banner ko">⚠️ Collegamento perso dalle ${hm(ULTIMO)}: i dati mostrati potrebbero non essere aggiornati</div>` : ""); }
 async function aggiorna(){
+  if(LK) return;
   if(DEMO){ if(!VK) RUOLO = "admin"; ruolo(); S = Object.assign(S, demo()); ULTIMO = Date.now(); rete(true,"DEMO · agg. "+hm(ULTIMO)); disegna(); return; }
   if(!TOKEN && !VK) return chiediPin();
   try{
     const r = await api("stato",{ev:SCELTO});
     if(!r.ok){ if(r.scaduto){ esci(true); return; } throw new Error(r.errore); }
-    if(r.ev!==S.ev){ SELT=SELS=null; FIT=""; } S = {eventi:r.eventi, ev:r.ev, docs:r.docs, imp:r.imp||{}, visore:r.visore||""};
+    if(r.ev!==S.ev){ SELT=SELS=null; FIT=""; } S = {eventi:r.eventi, ev:r.ev, docs:r.docs, imp:r.imp||{}, visore:r.visore||"", dest:r.dest||[]};
     RUOLO = r.ruolo; ERR = 0; ULTIMO = Date.now(); rete(true, "LIVE · agg. "+new Date().toLocaleTimeString("it-IT")); ruolo(); disegna();
   }catch(e){ ERR++; rete(false, "non collegato"); }
 }
@@ -559,6 +580,104 @@ function info(){ finestra(`<h2 class="cond">USAR-SITREP</h2><p><b>SITuation REPo
   <p style="font-size:.85rem">Versione ${VERSIONE} · ${REVISIONE}<br>Ideata e realizzata da <b>VE Alessio Corvino – Comando VVF Cagliari</b><br>Iniziativa non ufficiale: non sostituisce la documentazione ufficiale CNVVF.</p>
   <div class="row" style="justify-content:flex-end"><button class="btn r" data-chiudi>Chiudi</button></div>`); }
 
+/* ---------------- invio link / promemoria (solo admin) ---------------- */
+async function finestraInvio(tipo, id){
+  if(!id) return;
+  const amb = S.imp.ambito||"", cons = amb==="COMANDO CA" ? "COMANDOCA" : amb==="REGIONALE" ? "SAR01" : "";
+  const dest = DEMO ? [{k:"SAR01",nome:"INTERVENTO USAR SAR_01"},{k:"COMANDOCA",nome:"INTERVENTO USAR COMANDO CA"},{k:"SGO",nome:"Canale SGO USAR"}] : (S.dest||[]);
+  const titolo = tipo==="team" ? "📣 Link al capo team · "+id : "📍 Chiedi le coordinate · sito "+id;
+  const spiega = tipo==="team" ? "Il capo team apre il link dal telefono e tocca: <b>SIAMO PARTITI · CONFERMO L'ORARIO · NUOVO ORARIO · ARRIVATI AL CRS</b>. La dashboard si aggiorna da sola."
+                              : "Chi è sul sito apre il link e tocca <b>INVIA LA POSIZIONE DEL SITO</b>: il telefono manda le coordinate GPS e il sito compare sulla mappa.";
+  const o = finestra(`<h2 class="cond">${esc(titolo)}</h2><p>${spiega}</p>
+    <div class="fld"><label>Manda il promemoria su Telegram ${cons?"(evidenziato il gruppo dell'ambito dell'evento)":""}</label>
+    ${dest.length ? dest.map(d=>`<button class="dest ${d.k===cons?"cons":""}" data-dest="${d.k}"><span>${esc(d.nome)}</span><span>Invia ›</span></button>`).join("")
+      : `<div style="font-size:.82rem;color:var(--mu)">Telegram non configurato nel motore: usa Copia o Condividi.</div>`}</div>
+    <div class="fld"><label>Oppure manda il link a mano (WhatsApp, SMS, e-mail)</label>
+    <div style="font-size:.75rem;word-break:break-all;color:var(--mu2);margin-bottom:.4rem" id="lkU">preparo il link…</div>
+    <div class="row"><button class="btn" id="lkC">📋 Copia link</button><button class="btn" id="lkS">📤 Condividi</button></div></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn r" data-chiudi>Chiudi</button></div>`);
+  let url = "";
+  try{ if(DEMO) url = location.href.split("#")[0]+"#t=DEMO-"+(tipo==="team"?"T":"S")+"-"+encodeURIComponent(id);
+       else { const r = await api("creaLink",{ev:S.ev, tipo, id}); if(!r.ok) throw new Error(r.errore); url = r.url; }
+       $("#lkU",o).textContent = url; }catch(e){ $("#lkU",o).textContent = "⚠️ "+e.message; }
+  const testo = tipo==="team" ? `USAR-SITREP · team ${id}: capo team, apri il link e conferma o aggiorna l'orario di arrivo` : `USAR-SITREP · sito ${id}: apri il link e invia la posizione del sito`;
+  $("#lkC",o).onclick = ()=>{ if(url) navigator.clipboard.writeText(url).then(()=>toast("Link copiato")); };
+  $("#lkS",o).onclick = ()=>{ if(!url) return; if(navigator.share) navigator.share({title:"USAR-SITREP", text:testo, url}).catch(()=>{}); else window.open("https://wa.me/?text="+encodeURIComponent(testo+" "+url),"_blank"); };
+  $$("[data-dest]",o).forEach(b=>b.onclick=async()=>{
+    if(DEMO){ toast("In demo il messaggio non parte"); return; }
+    b.disabled = true; b.lastElementChild.textContent = "invio…";
+    try{ const r = await api("promemoria",{ev:S.ev, tipo, id, dest:b.dataset.dest}); if(!r.ok) throw new Error(r.errore);
+      b.lastElementChild.textContent = "✔ inviato"; toast("Promemoria inviato in "+r.dest); }
+    catch(e){ b.disabled = false; b.lastElementChild.textContent = "Invia ›"; toast("⚠️ "+e.message); } });
+}
+
+/* ---------------- mini-pagine senza PIN (link capo team / link sito) ---------------- */
+let MINI = null;
+async function miniApi(dati){
+  if(DEMO || /^DEMO-/.test(LK)){   // prova senza motore
+    const m = LK.match(/^DEMO-([TS])-(.+)$/)||[], tipo = m[1]==="S"?"sito":"team", id = decodeURIComponent(m[2]||"SAR-01 CA"), st = store.get("sr.minidemo")||{};
+    if(dati.azione==="linkAgg"){ const o=Date.now(); if(dati.cosa==="partito") st.partito=o; if(dati.cosa==="conferma") st.conf=o; if(dati.cosa==="orario") st.eta={t:dati.t,at:o}, st.conf=0; if(dati.cosa==="arrivato") st.arrivo=o; if(dati.cosa==="pos") st.pos={lat:dati.lat,lon:dati.lon,acc:dati.acc,at:o}; store.set("sr.minidemo",st); }
+    const e = new Date(Date.now()+40*60e3);
+    return {ok:true, tipo, id, evento:"SISMA SARDEGNA SUD (DEMO)", team:{nome:"USAR-M SARDEGNA", A16:e.toISOString().slice(0,10), A17:e.toTimeString().slice(0,5), upd:0, partito:st.partito||0, eta:st.eta||null, conf:st.conf||0, arrivo:st.arrivo||0}, sito:{pos:st.pos||null}};
+  }
+  const r = await fetch(CONFIG.API_URL,{method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(Object.assign({k:LK}, dati))});
+  return r.json();
+}
+async function miniPagina(azione){
+  $("#app").hidden = true; const M = $("#mini"); M.hidden = false; document.title = "USAR-SITREP";
+  const testa = `<div class="hd"><img src="logo-vvf.png" alt=""><img src="logo-usar.png" alt=""><div class="vvf cond" style="flex:1"><b>VIGILI DEL FUOCO</b><span>USAR M SARDEGNA</span></div><img src="icon-192.png" alt="USAR-SITREP"></div>`;
+  const piede = `<p style="text-align:center;font-size:.75rem;color:#8b98a5;margin-top:1.5rem">USAR-SITREP · Ideata e realizzata da Alessio Corvino</p>`;
+  if(!MINI) M.innerHTML = testa+`<div class="vuoto">Apro…</div>`;
+  try{ MINI = await miniApi(Object.assign({azione:"link"}, azione||{})); if(azione && azione.azione==="linkAgg" && MINI.ok) toast("✅ Inviato all'UCC"); }
+  catch(e){ M.innerHTML = testa+`<div class="cardm" style="text-align:center">⚠️ Serve la rete. Riprova appena c'è campo.<br><br><button class="btn r" onclick="miniPagina()">RIPROVA</button></div>`+piede; return; }
+  if(!MINI.ok){ M.innerHTML = testa+`<div class="cardm" style="text-align:center;font-size:1.1rem">⚠️ ${esc(MINI.errore)}</div>`+piede; return; }
+  const X = MINI, hm2 = t => new Date(t).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}), gg = t => new Date(t).toDateString()===new Date().toDateString() ? hm2(t) : new Date(t).toLocaleString("it-IT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+  if(X.tipo==="team"){
+    const t = X.team, etaS = quando(t.A16, t.A17), eta = t.eta && t.eta.at > t.upd ? t.eta.t : etaS;
+    M.innerHTML = testa+`<div class="cardm"><div style="font-size:.8rem;color:var(--mu)">CAPO TEAM · ${esc(X.evento)}</div><div class="cond" style="font-size:2.1rem;font-weight:800">${esc(X.id)}</div>
+      <div class="riga"><span>Partenza</span><span class="${t.partito?"ok":""}">${t.partito?"🚒 "+gg(t.partito):"non ancora segnata"}</span></div>
+      <div class="riga"><span>Arrivo previsto al CRS</span><b>${eta?gg(eta):"—"}${t.conf?" ✔":""}</b></div>
+      <div class="riga"><span>Arrivo al CRS</span><span class="${t.arrivo?"ok":""}">${t.arrivo?"📍 "+gg(t.arrivo):"—"}</span></div></div>
+      ${t.arrivo ? `<div class="cardm" style="text-align:center;font-size:1.3rem;background:#1f4224;border-color:#2e7d32"><b>✔ ARRIVATI AL CRS alle ${gg(t.arrivo)}</b><br><span style="font-size:.9rem">Grazie: l'UCC vi vede sul posto.</span></div>` : `
+      <button class="big" style="background:#2e7d32" id="mPart" ${t.partito?"disabled":""}>🚒 ${t.partito?"PARTITI ALLE "+hm2(t.partito):"SIAMO PARTITI"}</button>
+      <button class="big" style="background:#1565c0" id="mConf" ${eta?"":"disabled"}>✔ CONFERMO L'ORARIO${eta?" "+hm2(eta):""}</button>
+      <button class="big" style="background:#b26a00" id="mNuovo">🕐 NUOVO ORARIO</button>
+      <div class="cardm" id="mOra" hidden><label style="font-size:.9rem;color:var(--mu2)">Nuova ora di arrivo al CRS</label>
+        <input type="time" id="mOraIn" class="in" style="font-size:1.6rem;min-height:3.6rem;margin:.4rem 0 .6rem"><button class="big" style="background:#b26a00;margin:0" id="mOraOk">INVIA NUOVO ORARIO</button></div>
+      <button class="big" style="background:#c62828" id="mArr">📍 SIAMO ARRIVATI AL CRS</button>`}`+piede;
+    if(t.arrivo) return;
+    $("#mPart").onclick = ()=>miniPagina({azione:"linkAgg", cosa:"partito"});
+    $("#mConf").onclick = ()=>miniPagina({azione:"linkAgg", cosa:"conferma"});
+    $("#mNuovo").onclick = ()=>{ $("#mOra").hidden = false; $("#mOraIn").focus(); };
+    $("#mOraOk").onclick = ()=>{ const v = $("#mOraIn").value; if(!v) return toast("Scegli l'ora");
+      const d = new Date(); d.setHours(+v.slice(0,2), +v.slice(3,5), 0, 0); if(d.getTime() < Date.now()-60*60e3) d.setDate(d.getDate()+1);   // ora già passata: è domani
+      miniPagina({azione:"linkAgg", cosa:"orario", t:d.getTime()}); };
+    let armato = 0; $("#mArr").onclick = e=>{ const b = e.currentTarget;
+      if(Date.now()-armato > 4000){ armato = Date.now(); b.textContent = "TOCCA ANCORA PER CONFERMARE"; setTimeout(()=>{ if(b.isConnected) b.textContent = "📍 SIAMO ARRIVATI AL CRS"; },4000); return; }
+      miniPagina({azione:"linkAgg", cosa:"arrivato"}); };
+  } else {
+    const p = X.sito.pos;
+    M.innerHTML = testa+`<div class="cardm"><div style="font-size:.8rem;color:var(--mu)">POSIZIONE SITO · ${esc(X.evento)}</div><div class="cond" style="font-size:2.1rem;font-weight:800">SITO ${esc(X.id)}</div>
+      ${p?`<div class="riga"><span>Posizione inviata</span><span class="ok">${gg(p.at)}${p.acc?" · ± "+p.acc+" m":""}</span></div><div class="riga"><span>Coordinate</span><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}">${p.lat}, ${p.lon}</a></div>`
+         :`<div style="color:#ff8a80;margin-top:.4rem">Mancano le coordinate di questo sito.</div>`}</div>
+      <p style="color:var(--mu2);font-size:.95rem">Mettiti <b>davanti al sito</b> (all'ingresso o al marking), all'aperto, e tocca il bottone.</p>
+      <button class="big" style="background:#c62828" id="mPos">📍 ${p?"INVIA DI NUOVO LA POSIZIONE":"INVIA LA POSIZIONE DEL SITO"}</button>
+      <div id="mGps" style="text-align:center;color:var(--mu2);min-height:1.5rem"></div>
+      <details class="cardm"><summary style="cursor:pointer;min-height:2.2rem">Oppure scrivi le coordinate</summary>
+        <input class="in" id="mCo" placeholder="es. 39.22380, 9.12170" inputmode="decimal" style="margin:.5rem 0"><button class="btn r" id="mCoOk" style="width:100%">INVIA COORDINATE</button></details>`+piede;
+    const manda = (lat,lon,acc) => miniPagina({azione:"linkAgg", cosa:"pos", lat, lon, acc});
+    $("#mPos").onclick = ()=>{
+      if(!navigator.geolocation) return $("#mGps").textContent = "Il telefono non dà la posizione: scrivi le coordinate.";
+      $("#mGps").textContent = "📡 Cerco il GPS… resta fermo qualche secondo";
+      navigator.geolocation.getCurrentPosition(g=>{ const c=g.coords, acc=Math.round(c.accuracy);
+        if(acc > 60){ $("#mGps").innerHTML = `Precisione bassa (± ${acc} m). <button class="btn" id="gR">Riprova</button> <button class="btn r" id="gS">Invia lo stesso</button>`;
+          $("#gR").onclick = ()=>$("#mPos").click(); $("#gS").onclick = ()=>manda(c.latitude,c.longitude,acc); }
+        else manda(c.latitude, c.longitude, acc);
+      }, e=>{ $("#mGps").textContent = "⚠️ Posizione non disponibile: attiva la localizzazione e dai il permesso, oppure scrivi le coordinate."; }, {enableHighAccuracy:true, timeout:20000, maximumAge:0}); };
+    $("#mCoOk").onclick = ()=>{ const c = coord($("#mCo").value); if(!c) return toast("Scrivi latitudine, longitudine"); manda(c[0], c[1], 0); };
+  }
+}
+
 /* ---------------- modalità parete ---------------- */
 let PARETE = null;
 function parete(on){ clearInterval(PARETE); PARETE=null; $("#bParete").textContent = on ? "■ Ferma parete" : "▶ Parete";
@@ -573,6 +692,7 @@ document.addEventListener("click", e=>{
   if(b.dataset.sito){ SELS=b.dataset.sito; disegnaSiti(); const s=Q.siti.find(x=>x.id===SELS); if(MAP && s && s.pos) MAP.panTo(s.pos); }
   if(b.dataset.fmod){ FMOD=b.dataset.fmod; disegnaReport(); }
   if(b.dataset.fset){ FSET=b.dataset.fset; disegnaReport(); }
+  if(b.dataset.invio && RUOLO==="admin") finestraInvio(b.dataset.invio, b.dataset.invio==="team" ? SELT : SELS);
   if(b.dataset.arr!==undefined && RUOLO==="admin"){ salvaImp({arrivi:{[SELT]: b.dataset.arr==="1" ? Date.now() : 0}}).then(ok=>ok&&toast(b.dataset.arr==="1"?"Arrivo segnato":"Arrivo annullato")); }
 });
 $("#cerca").oninput = disegnaReport;
@@ -585,8 +705,8 @@ orologio(); setInterval(orologio,1000);
 setInterval(()=>{ if(!document.hidden) aggiorna(); }, 30000);
 setInterval(()=>{ if(Q.team.length) { disegnaTeam(); disegnaKpi(); } }, 60000);   // l'ora che passa sposta le barre
 $("#verF").textContent = "USAR-SITREP v"+VERSIONE;
-if(RUOLO==="visore" || /[?&]parete/.test(location.search)){ parete(true); }
-ruolo(); aggiorna();
+if(LK){ miniPagina(); }
+else { if(RUOLO==="visore" || /[?&]parete/.test(location.search)){ parete(true); } ruolo(); aggiorna(); }
 
 /* ---------------- dati di esempio ---------------- */
 function demo(){
@@ -603,7 +723,7 @@ function demo(){
   const tri = (E1,E5,F4,F5,F6,F7,F8,pos,min,E3,F16)=>doc("14",{E1,E5,F4,F5,F6,F7,F8,E2:pos,E3,F9:"MURATURA",F13:"PANCAKE",F15:["A: Ricerca UU.CC. K9 / tecnica","B: Puntelli e supporti"],F16,F1:"ASSESSMENT 1",cnome:"CS ROSSI"},min);
   tri("A-1","ABITAZIONE 2 PIANI",2,"si",1,0,"A",p(.004,-.006),120,"VIA ROMA 12","FUGA GAS CHIUSA");
   tri("A-2","SCUOLA MEDIA",3,"no",4,0,"B",p(.0015,-.0025),100,"PIAZZA GARIBALDI","MURO PERICOLANTE SU STRADA");
-  tri("A-3","PALAZZINA 3 PIANI",0,"",2,0,"C",p(.006,-.002),90,"VIA MAZZINI 4","");
+  tri("A-3","PALAZZINA 3 PIANI",0,"",2,0,"C","",90,"VIA MAZZINI 4","");
   tri("B-1","CONDOMINIO 5 PIANI",1,"si",2,0,"A",p(.0045,.005),80,"VIALE EUROPA 3","SOLAI INSTABILI LATO EST");
   tri("B-2","CHIESA PARROCCHIALE",0,"",3,0,"C",p(.002,.008),70,"VIA CHIESA 8","CAMPANILE LESIONATO");
   tri("B-3","CAPANNONE ARTIGIANALE",0,"",0,2,"D",p(.0065,.0085),60,"ZONA PIP LOTTO 4","");
@@ -616,7 +736,7 @@ function demo(){
   doc("09",{num:"1",idsito:"A-2",loc:"AULA PIANO TERRA"},85); doc("08",{idsito:"A-2",ndisp:"7 PERSONE PRESENTI AL MOMENTO DELLA SCOSSA"},88);
   return {eventi:[{id:"EV-DEMO", nome:"SISMA SARDEGNA SUD", tipo:"Esercitazione", luogo:"CAGLIARI", stato:"aperto"},{id:"EV-OLD", nome:"TERREMOTO CAGLIARI", tipo:"Esercitazione", luogo:"CAGLIARI", stato:"chiuso", inizio:"2026-12-16T08:00"}],
           ev: /[?&]standby/.test(location.search) ? "" : SCELTO==="EV-OLD" ? "EV-OLD" : "EV-DEMO", docs: SCELTO==="EV-OLD" ? [] : D,
-          imp: S.imp && S.imp._demo ? S.imp : {_demo:1, ambito:"REGIONALE", arrivi:{"SAR-01 NU": ora-20*60e3}}, visore:""};
+          imp: S.imp && S.imp._demo ? S.imp : {_demo:1, ambito:"REGIONALE", arrivi:{"SAR-01 NU": ora-20*60e3}, partenze:{"SAR-01 CA": ora-70*60e3, "USAR-M LAZIO": ora-5*3600e3}, conferme:{"SAR-01 CA": ora-10*60e3}}, visore:""};
 }
 </script>
 </body>
