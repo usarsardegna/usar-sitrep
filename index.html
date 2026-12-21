@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>USAR-SITREP · Quadro di situazione</title>
+<meta name="theme-color" content="#0e1318">
+<link rel="icon" href="favicon-48.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--bg:#0e1318;--p1:#141b22;--p2:#182029;--p3:#1d2731;--p4:#22303d;--ln:#2a3440;--tx:#e8edf2;--mu:#9aa7b4;--mu2:#b9c4cf;--red:#c62828;
+  --A:#e53935;--B:#fb8c00;--C:#fdd835;--D:#78909c;--ok:#43a047;--blu:#42a5f5;--amb:#ffb300}
+*{box-sizing:border-box}
+html{font-size:clamp(13px, .62vw + 5px, 26px)}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;font-size:1rem}
+button{font-family:inherit;cursor:pointer;color:inherit}
+a{color:#7fb8ff}
+.cond{font-family:"Barlow Condensed","Arial Narrow","Roboto Condensed",sans-serif;letter-spacing:.03em}
+#app{min-height:100vh;display:flex;flex-direction:column}
+@media (min-width:1100px){#app{height:100vh}#app .tab.on{flex-wrap:nowrap}}
+/* intestazione */
+header{display:flex;flex-wrap:wrap;align-items:center;gap:.9rem 1.1rem;padding:.6rem 1.4rem;background:var(--p1);border-bottom:1px solid var(--ln)}
+.logos{display:flex;align-items:center;gap:.6rem}
+.logos img{width:2.9rem;height:2.9rem;object-fit:contain}
+.vvf b{display:block;font-weight:800;font-size:1.15rem;letter-spacing:.06em}.vvf span{display:block;font-weight:700;font-size:.9rem;letter-spacing:.08em;color:#ff8a80}
+.sep{width:1px;height:2.4rem;background:var(--ln)}
+.tit b{font-size:1.55rem;font-weight:800}.tit div{font-size:.8rem;color:var(--mu)}
+.meteo{display:flex;align-items:center;gap:.8rem;padding:.35rem .8rem;border-radius:.6rem;background:var(--p3);text-decoration:none;color:inherit}
+.meteo .t{font-size:1.4rem;font-weight:800}.meteo small{display:block;font-size:.72rem;color:var(--mu)}
+.meteo .w{padding-left:.8rem;border-left:1px solid var(--ln)}
+.sp{flex:1 1 1rem}
+.live{display:flex;align-items:center;gap:.45rem;font-size:.78rem;color:var(--mu2);padding:.35rem .7rem;border-radius:.5rem;background:var(--p3)}
+.dot{width:.6rem;height:.6rem;border-radius:50%;background:var(--ok)}.dot.ko{background:#ff5252}
+.clock{text-align:right;line-height:1.05}.clock b{font-size:1.7rem;font-weight:800}.clock div{font-size:.72rem;color:var(--mu)}
+/* barra menu */
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;padding:.55rem 1.4rem;background:#111820;border-bottom:1px solid var(--ln)}
+.tab-b{min-height:2.6rem;padding:0 1.1rem;border-radius:.5rem;border:1px solid var(--ln);background:transparent;color:var(--mu2);font-weight:700;font-size:.95rem}
+.tab-b.on{background:var(--red);border-color:var(--red);color:#fff}
+.nb{min-height:2.6rem;padding:0 .9rem;border-radius:.5rem;border:1px solid var(--ln);background:transparent;color:var(--mu2);font-size:.85rem}
+.nb:hover,.tab-b:hover{border-color:#7fb8ff}
+select.ev{min-height:2.6rem;max-width:22rem;border-radius:.5rem;border:1px solid var(--ln);background:var(--bg);color:var(--tx);padding:0 .6rem;font-size:.9rem}
+.badge{display:inline-block;padding:.22rem .6rem;border-radius:999px;font-size:.7rem;font-weight:800;letter-spacing:.05em}
+/* indicatori */
+#kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.6rem;padding:.8rem 1.4rem 0}
+.k{background:var(--p2);border:1px solid var(--ln);border-top:3px solid var(--c,#9aa7b4);border-radius:.6rem;padding:.5rem .8rem}
+.k small{display:block;font-size:.7rem;color:var(--mu);letter-spacing:.05em;text-transform:uppercase}
+.k b{font-size:2rem;font-weight:800;line-height:1.1}.k span{font-size:.75rem;color:var(--mu);margin-left:.35rem}
+main{flex:1;min-height:0;padding:.8rem 1.4rem .6rem;display:flex;flex-direction:column}
+.tab{display:none;flex:1;min-height:0}.tab.on{display:flex;flex-wrap:wrap;gap:.9rem;align-content:stretch}
+.card{background:var(--p2);border:1px solid var(--ln);border-radius:.8rem;padding:.9rem 1rem;min-width:0;display:flex;flex-direction:column;min-height:0}
+.card h2{margin:0;font-size:1.35rem;font-weight:800}
+.card .sub{font-size:.75rem;color:var(--mu);margin:.15rem 0 .6rem}
+.scroll{overflow:auto;min-height:0;flex:1}
+.vuoto{padding:2rem 1rem;text-align:center;color:var(--mu);font-size:.9rem}
+/* team */
+.gantt-h{display:grid;grid-template-columns:16rem 1fr;font-size:.7rem;color:var(--mu)}
+.gantt-h .ax{position:relative;height:1.2rem;border-bottom:1px solid var(--ln)}
+.gantt-h .ax span{position:absolute;transform:translateX(-50%)}
+.trow{display:grid;grid-template-columns:16rem 1fr;align-items:center;width:100%;min-height:3.4rem;padding:.3rem 0 .3rem .5rem;background:transparent;border:none;border-bottom:1px solid #222d38;border-left:3px solid transparent;text-align:left}
+.trow.sel{background:var(--p4);border-left-color:var(--c)}
+.trow .n{font-weight:800;font-size:.95rem}.trow .d{font-size:.75rem;color:var(--mu);margin-top:.1rem}
+.trk{position:relative;height:2.2rem}
+.bar{position:absolute;top:.55rem;height:1.15rem;border-radius:.3rem;border:1px solid var(--c);background:var(--cs);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--c)}
+.now{position:absolute;top:0;bottom:0;width:2px;background:#ff5252;z-index:1}
+.eta{position:absolute;top:.5rem;font-size:.78rem;white-space:nowrap;padding:0 .3rem;margin-left:.35rem;border-radius:.25rem;background:var(--p2);z-index:2}
+.blink{animation:bl 1.2s ease-in-out infinite}
+@keyframes bl{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.blink{animation:none}}
+.chip{display:inline-block;font-size:.72rem;padding:.2rem .5rem;border-radius:.35rem;background:var(--p4);color:#cfe3f5;margin:0 .3rem .3rem 0}
+.box3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;font-size:.78rem}
+.box3>div{background:var(--p3);border-radius:.5rem;padding:.45rem .55rem}.box3 b{display:block;font-size:1.05rem}
+table.t{border-collapse:separate;border-spacing:0;width:100%;border:1px solid var(--ln);border-radius:.6rem;overflow:clip}
+.t th,.t td{padding:.45rem .6rem;border-bottom:1px solid var(--ln);font-size:.85rem;text-align:left;vertical-align:top}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t thead th{background:var(--p3);color:var(--mu2);font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;position:sticky;top:0}
+.t td.c,.t th.c{text-align:center}
+.btn{min-height:2.75rem;padding:0 1rem;border-radius:.5rem;border:1px solid var(--ln);background:var(--p4);font-weight:700;font-size:.85rem}
+.btn.r{background:var(--red);border-color:var(--red);color:#fff}.btn.g{background:#2e7d32;border-color:#2e7d32;color:#fff}
+/* siti */
+#map{flex:1;min-height:22rem;border-radius:.6rem;background:#121a21}
+.leaflet-container{font-family:inherit}
+.lbl-set{background:rgba(14,19,24,.75)!important;border:none!important;box-shadow:none!important;color:#fff!important;font-weight:800;font-size:.8rem;letter-spacing:.06em}.lbl-set:before{display:none}
+.mk{display:flex;flex-direction:column;align-items:center;gap:2px}
+.mk b{width:2.6rem;height:2.6rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:800;border:3px solid #0e1318;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+.mk.sel b{border-color:#fff}
+.mk i{font-style:normal;font-size:.62rem;font-weight:800;padding:0 .3rem;border-radius:.2rem;background:#0e1318;white-space:nowrap}
+.sito{display:flex;align-items:center;gap:.6rem;width:100%;padding:.45rem .6rem;border-radius:.6rem;background:#1b242d;border:1px solid var(--ln);margin-bottom:.45rem;text-align:left}
+.sito.sel{background:var(--p4);border-color:#7fb8ff}.sito.chiuso{opacity:.75}
+.cat{flex:none;width:2.4rem;height:2.4rem;border-radius:.45rem;display:flex;align-items:center;justify-content:center;font-size:1.35rem;font-weight:800}
+.nums{display:flex;gap:.3rem;text-align:center;font-size:.62rem;color:var(--mu)}.nums div{min-width:2.2rem}.nums b{display:block;font-size:1.05rem}
+.st{flex:none;width:6.2rem;font-size:.66rem;font-weight:800;padding:.25rem 0;border-radius:.35rem;text-align:center}
+.legenda{display:flex;flex-wrap:wrap;gap:.7rem;font-size:.7rem;color:var(--mu2);align-items:center}
+.legenda span{display:inline-flex;align-items:center;gap:.3rem}
+.legenda i{display:inline-flex;align-items:center;justify-content:center;width:1rem;height:1rem;border-radius:50%;font-style:normal;font-size:.6rem;font-weight:800}
+#sitoSel{margin-top:.7rem;display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;background:var(--p3);border-radius:.6rem;padding:.6rem .8rem}
+/* report */
+.flt{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-bottom:.45rem}
+.flt>small{width:4.5rem;font-size:.7rem;color:var(--mu)}
+.pill{min-height:2.1rem;padding:0 .75rem;border-radius:999px;border:1px solid var(--ln);background:transparent;color:var(--mu2);font-size:.78rem;font-weight:600}
+.pill.on{border-color:#7fb8ff;background:#1d3550;color:var(--tx)}
+.mod{font-size:.68rem;font-weight:800;padding:.2rem .45rem;border-radius:.35rem;white-space:nowrap}
+input.cerca{min-height:2.4rem;width:16rem;border-radius:.5rem;border:1px solid var(--ln);background:var(--bg);color:var(--tx);padding:0 .7rem;font-size:.85rem}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;padding:.5rem 1.4rem;border-top:1px solid var(--ln);font-size:.72rem;color:#8b98a5}
+/* finestre */
+.ov{position:fixed;inset:0;background:rgba(5,8,11,.78);display:flex;align-items:center;justify-content:center;z-index:2000;padding:1rem}
+.dlg{background:var(--p2);border:1px solid var(--ln);border-radius:1rem;padding:1.3rem;width:min(30rem,100%);max-height:92vh;overflow:auto}
+.dlg h2{margin:0 0 .4rem;font-size:1.4rem}
+.dlg p{color:var(--mu2);font-size:.88rem;margin:.3rem 0 .8rem}
+.fld{margin-bottom:.8rem}.fld label{display:block;font-size:.75rem;color:var(--mu);margin-bottom:.25rem}
+.in{width:100%;min-height:2.9rem;border-radius:.5rem;border:1px solid var(--ln);background:var(--bg);color:var(--tx);padding:0 .8rem;font-size:1rem}
+.row{display:flex;gap:.5rem;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%);background:#fff;color:#111;font-weight:700;padding:.6rem 1rem;border-radius:.6rem;z-index:3000;display:none;font-size:.9rem}
+.banner{padding:.45rem 1.4rem;font-size:.85rem;font-weight:700}
+.banner.ko{background:#5c1212;color:#ffcdd2}.banner.demo{background:#3a2c08;color:#ffd54f}
+/* modalità parete: niente bottoni di gestione */
+body.parete .solo-op{display:none!important}
+@media (max-width:760px){header,nav,main,#kpi,footer{padding-left:.7rem;padding-right:.7rem}.gantt-h,.trow{grid-template-columns:10rem 1fr}.sep{display:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logos"><img src="logo-vvf.png" alt="Vigili del Fuoco"><img src="logo-usar.png" alt="USAR"></div>
+    <div class="vvf cond"><b>VIGILI DEL FUOCO</b><span>USAR M SARDEGNA</span></div>
+    <div class="sep"></div>
+    <div class="tit"><b class="cond">USAR-SITREP</b><div id="evTit">Quadro di situazione</div></div>
+    <div class="sep"></div>
+    <a class="meteo" id="meteo" target="_blank" rel="noopener" href="https://www.windy.com">Meteo…</a>
+    <div class="sp"></div>
+    <div class="live"><span class="dot" id="netDot"></span><span id="netTx">collegamento…</span></div>
+    <div class="clock"><b class="cond" id="ck">--:--</b><div id="ckD"></div></div>
+  </header>
+  <div id="banner"></div>
+  <nav>
+    <button class="tab-b on" data-t="team">1 · GESTIONE TEAM</button>
+    <button class="tab-b" data-t="siti">2 · SITI E VITTIME</button>
+    <button class="tab-b" data-t="rep">3 · REPORT SITI</button>
+    <div class="sp"></div>
+    <select class="ev solo-op" id="evSel" aria-label="Evento"></select>
+    <span class="badge" id="ruoloB"></span>
+    <button class="nb" id="bParete" title="Modalità parete: le schede girano da sole">▶ Parete</button>
+    <button class="nb" id="bFull" title="Schermo intero">⛶ Schermo intero</button>
+    <button class="nb solo-op" id="bAdmin" hidden>⚙ Admin</button>
+    <button class="nb" id="bInfo" aria-label="Informazioni" style="color:#ffd54f;font-weight:800">i</button>
+    <button class="nb solo-op" id="bEsci">Esci</button>
+  </nav>
+  <section id="kpi"></section>
+  <main>
+    <div class="tab on" id="tteam">
+      <div class="card" style="flex:999 1 40rem">
+        <div class="row" style="align-items:center;margin-bottom:.4rem">
+          <h2 class="cond">TEAM IN ARRIVO · Scheda squadra (SGO 12)</h2><div class="sp"></div>
+          <div class="legenda" id="legT"></div>
+        </div>
+        <div class="scroll" id="gantt"></div>
+        <div class="legenda" style="margin-top:.5rem"><span><b style="color:#ff5252">|</b> ora attuale</span><span>Barra = dalla scheda ricevuta all'arrivo previsto (A16/A17)</span><span>Arrivo al CRS segnato dall'admin</span></div>
+        <h3 class="cond" style="margin:.9rem 0 .4rem;font-size:1.15rem">RISORSE · per pianificare i siti</h3>
+        <div id="risorse"></div>
+      </div>
+      <div class="card" style="flex:1 1 22rem" id="teamDet"></div>
+    </div>
+    <div class="tab" id="tsiti">
+      <div class="card" style="flex:3 1 34rem">
+        <div class="row" style="align-items:center;margin-bottom:.5rem">
+          <h2 class="cond">MAPPA SITI · settori ASR1 / ASR2</h2><div class="sp"></div>
+          <div class="legenda" id="legC"></div>
+        </div>
+        <div id="map"></div>
+        <div id="sitoSel"></div>
+      </div>
+      <div class="card" style="flex:2 1 26rem">
+        <h2 class="cond">SITI IN ORDINE DI PRIORITÀ</h2>
+        <div class="sub">Dal Triage (SGO 14): A → B → C → D, a parità più vittime prima. Chiusi in fondo.</div>
+        <div class="scroll" id="listaSiti"></div>
+      </div>
+    </div>
+    <div class="tab" id="trep">
+      <div class="card" style="flex:1 1 100%">
+        <div class="row" style="align-items:center;margin-bottom:.6rem">
+          <h2 class="cond">SECCHIO REPORT · moduli SGO dell'evento</h2><div class="sp"></div>
+          <input class="cerca" id="cerca" type="search" placeholder="Cerca sito, team, parola…" aria-label="Cerca">
+        </div>
+        <div class="flt" id="fMod"></div>
+        <div class="flt" id="fSet"></div>
+        <div class="scroll" id="repTab"></div>
+      </div>
+    </div>
+  </main>
+  <footer><span>Iniziativa non ufficiale: non sostituisce la documentazione ufficiale CNVVF · <span id="verF"></span></span><span>Ideata e realizzata da Alessio Corvino</span></footer>
+</div>
+<div id="toast"></div>
+
+<script>
+/* =====================================================================
+   USAR-SITREP · pagina (GitHub Pages)
+   CONFIG.API_URL → motore Apps Script "USAR-SITREP – MOTORE"
+   Senza API_URL (o con ?demo nell'indirizzo) mostra dati di esempio.
+   ===================================================================== */
+const VERSIONE = "1.0", REVISIONE = "21/12/2026";
+const CONFIG = { API_URL:"" , SGO_URL:"https://usarsardegna.github.io/sgo-usar/" };
+const DEMO = !CONFIG.API_URL || /[?&]demo/.test(location.search);
+const $ = (s,r=document)=>r.querySelector(s), $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}, set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function toast(t){ const x=$("#toast"); x.textContent=t; x.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>x.style.display="none",3200); }
+
+const VK = (location.hash.match(/[#&]v=([\w-]+)/)||[])[1] || "";
+let TOKEN = store.get("sr.tk"), RUOLO = store.get("sr.ruolo")||"", NOME = store.get("sr.nome")||"";
+let S = {eventi:[], ev:store.get("sr.ev")||"", docs:[], imp:{}, visore:""};
+let TAB = "team", SELT = null, SELS = null, FMOD = "TUTTI", FSET = "TUTTI", ERR = 0, ULTIMO = 0;
+if(VK){ RUOLO = "visore"; document.body.classList.add("parete"); }
+
+/* ---------------- colori e regole ---------------- */
+const CAT = {A:["#e53935","#fff","vivi, soccorso < 12 h"], B:["#fb8c00","#111","vivi, soccorso > 12 h"], C:["#fdd835","#111","dispersi non confermati"], D:["#78909c","#fff","solo deceduti"], "?":["#455a64","#fff","senza categoria"]};
+const STS = {"CHIUSO":["#b0bec5","rgba(144,164,174,.16)"], "IN CORSO":["#66bb6a","rgba(67,160,71,.18)"], "ASSEGNATO":["#64b5f6","rgba(66,165,245,.16)"], "DA ASSEGNARE":["#ff6e6e","rgba(255,82,82,.16)"]};
+const TST = {"ARRIVATO":["#43a047","#fff","rgba(67,160,71,.25)"], "IN ARRIVO":["#42a5f5","#111","rgba(66,165,245,.2)"], "ETA SUPERATO":["#ffb300","#111","rgba(255,179,0,.2)"], "SENZA ETA":["#78909c","#fff","rgba(120,144,156,.18)"]};
+const PALETTE = ["#9575cd","#4fc3f7","#ef5350","#66bb6a","#ffa726","#f06292","#26c6da","#d4e157","#a1887f","#90a4ae"];
+const MODS = {"12":["FACT SHEET","#263238","#b0bec5"],"13":["ASSEGNAZIONE","#3e2723","#ffab91"],"14":["TRIAGE","#4a1f1f","#ff8a80"],"15":["RAPPORTO SITO","#1d3550","#90caf9"],"16":["ESTRICAZIONE","#1f4224","#a5d6a7"],"09":["DISPERSO","#4a3a10","#ffe082"],"08":["INTERVISTA","#3a2a4a","#ce93d8"],"17":["SITUAZIONE","#123c3c","#80cbc4"]};
+const n = v => { const x = parseFloat(String(v==null?"":v).replace(",", ".")); return isFinite(x) ? x : 0; };
+const si = v => String(v||"").toLowerCase()==="si";
+const hm = t => t ? new Date(t).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}) : "--:--";
+const dhm = t => t ? new Date(t).toLocaleString("it-IT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : "";
+function coord(s){ const m = String(s||"").match(/(-?\d+(?:[.,]\d+)?)\s*[,; ]\s*(-?\d+(?:[.,]\d+)?)/); if(!m) return null; const a=n(m[1]), b=n(m[2]); return (Math.abs(a)<=90 && Math.abs(b)<=180 && (a||b)) ? [a,b] : null; }
+function quando(d, h){ if(!h) return null; const base = d || new Date().toISOString().slice(0,10); const t = new Date(base+"T"+String(h).slice(0,5)); return isNaN(t) ? null : t.getTime(); }
+function settoreDi(id){ const m = String(id||"").toUpperCase().match(/^([A-Z]+)\s*-/); return m ? m[1] : (String(id||"").toUpperCase().match(/^([A-Z])/)||[])[1] || "?"; }
+function coloreSettore(s){ const c = (S.imp.colori||{})[s]; if(c) return c; const i = s==="?" ? 9 : (s.charCodeAt(0)-65); return PALETTE[((i%10)+10)%10]; }
+function catDi(f){ if(/^[ABCD]$/.test(f.F8||"")) return f.F8; if(n(f.F4)>0) return si(f.F5)?"A":"B"; if(n(f.F6)>0) return "C"; if(n(f.F7)>0) return "D"; return "?"; }
+
+/* ---------------- dai moduli SGO al quadro ---------------- */
+function calcola(){
+  const D = S.docs.slice().sort((a,b)=>a.upd-b.upd), now = Date.now(), arr = S.imp.arrivi||{};
+  // TEAM dalla scheda 12 (per ogni A0 vale l'ultima)
+  const tm = {};
+  D.filter(d=>d.mod==="12").forEach(d=>{ const f=d.f, id=(f.A0||f.A2||("Scheda "+d.num)).toUpperCase().trim(); tm[id] = {id, d, f}; });
+  const team = Object.values(tm).map(t=>{
+    const f=t.f, eta=quando(f.A16,f.A17), da=t.d.cr||t.d.upd, arrivo=arr[t.id]||0;
+    const st = arrivo ? "ARRIVATO" : !eta ? "SENZA ETA" : now>eta ? "ETA SUPERATO" : "IN ARRIVO";
+    const caps = [["A7","Ricerca tecnica"],["A8","K9"],["A9","Soccorso"],["A10","Sanità"],["A11","NBCR"],["A12","Strutturisti"],["A13","Supporto RDC"],["A14","Supporto UCC"]].filter(c=>si(f[c[0]])).map(c=>c[1]);
+    return {id:t.id, nome:f.A2||"", prov:f.A1||"", pers:n(f.A3), k9:n(f.A4), str:n(f.A12n), assetto:f.A5||"", eta, da, arrivo, st, caps,
+            ingresso:f.A18||"", mezzo:f.A19||"", acqua:f.B1||"", cibo:f.B2||"", ref:f.C1||"", radio:f.C12||"", altre:f.A15||"", upd:t.d.upd, f};
+  }).sort((a,b)=>(a.arrivo?0:1)-(b.arrivo?0:1) || (a.eta||9e15)-(b.eta||9e15));
+  // SITI da triage 14, assegnazione 13, rapporto 15, estricazione 16
+  const sm = {}, sito = id => { id = String(id||"").toUpperCase().trim(); if(!id) return null; return sm[id] || (sm[id] = {id, estr:[]}); };
+  D.forEach(d=>{ const f=d.f;
+    if(d.mod==="14"){ const s=sito(f.E1); if(s) s.tri=d; }
+    if(d.mod==="13"){ const s=sito(f.A0); if(s) s.ass=d; }
+    if(d.mod==="15"){ const s=sito(f.E1); if(s) s.rap=d; }
+    if(d.mod==="16"){ const s=sito(f.E1); if(s) s.estr.push(d); }
+  });
+  const ord = {A:0,B:1,C:2,D:3,"?":4};
+  const siti = Object.values(sm).map(s=>{
+    const t=(s.tri||{}).f||{}, r=(s.rap||{}).f||{}, a=(s.ass||{}).f||{};
+    const cat = s.tri ? catDi(t) : "?";
+    const stato = s.rap && si(r.G12) ? "CHIUSO" : s.rap ? "IN CORSO" : s.ass ? "ASSEGNATO" : "DA ASSEGNARE";
+    const ev = s.estr.filter(e=>e.f.V9==="Viva").length, ed = s.estr.filter(e=>e.f.V9==="Deceduta").length;
+    return {id:s.id, set:settoreDi(s.id), cat, stato,
+      vivi: s.rap && r.G14!==undefined && r.G14!=="" ? n(r.G14) : n(t.F4),
+      disp: s.rap && r.G13!==undefined && r.G13!=="" ? n(r.G13) : n(t.F6),
+      dec: n(t.F7), ev, ed,
+      team: r.G4 || a.A1 || "", team2: r.G5||"", asr: r.G6 || (a.B1||"").replace("Livello ",""),
+      uso: t.E5||a.F8||"", ind: t.E3||r.E3||a.A6||"", tipo: t.F9||a.F9||"", coll: t.F13||"", rischi: r.G9||t.F16||a.B7||"",
+      dur: t.F5 ? (si(t.F5)?"< 12 h":"> 12 h") : "", stima: r.G19 ? (r.G18||"")+" "+r.G19 : "",
+      ops: (t.F15||[]).map(x=>String(x).split(":")[0]).join(" "), pos: coord(t.E2)||coord(r.E2)||coord(a.A7),
+      upd: Math.max((s.tri||{}).upd||0,(s.rap||{}).upd||0,(s.ass||{}).upd||0)};
+  }).sort((a,b)=>((a.stato==="CHIUSO")-(b.stato==="CHIUSO")) || (ord[a.cat]-ord[b.cat]) || ((b.vivi+b.disp)-(a.vivi+a.disp)) || a.id.localeCompare(b.id));
+  return {team, siti};
+}
+
+/* ---------------- disegno ---------------- */
+let Q = {team:[], siti:[]};
+function disegna(){
+  Q = calcola();
+  const ev = S.eventi.find(e=>e.id===S.ev);
+  $("#evTit").innerHTML = ev ? esc("Evento: "+ev.nome+(ev.luogo?" · "+ev.luogo:""))+(ev.tipo==="Esercitazione"?' <span class="badge" style="background:#3a2c08;color:#ffd54f">ESERCITAZIONE</span>':"")+(ev.stato==="chiuso"?' <span class="badge" style="background:#263238;color:#b0bec5">CHIUSO</span>':"") : "Nessun evento aperto in SGO USAR";
+  $("#evSel").innerHTML = S.eventi.map(e=>`<option value="${esc(e.id)}" ${e.id===S.ev?"selected":""}>${esc(e.nome)}${e.stato==="chiuso"?" (chiuso)":""}</option>`).join("") || "<option>Nessun evento</option>";
+  disegnaKpi(); disegnaTeam(); disegnaSiti(); disegnaReport(); meteo();
+}
+function disegnaKpi(){
+  const T=Q.team, Si=Q.siti, ap=Si.filter(s=>s.stato!=="CHIUSO");
+  const sul = T.filter(t=>t.arrivo).reduce((a,t)=>a+t.pers,0), tot = T.reduce((a,t)=>a+t.pers,0);
+  const ev = Si.reduce((a,s)=>a+s.ev,0), ed = Si.reduce((a,s)=>a+s.ed,0);
+  const K = [["Team",T.length,T.filter(t=>t.arrivo).length+" arrivati","#42a5f5"],
+    ["Personale",tot,sul+" sul posto","#42a5f5"],
+    ["ETA superato",T.filter(t=>t.st==="ETA SUPERATO").length,"da aggiornare","#ffb300"],
+    ["Siti",Si.length,ap.length+" aperti","#9aa7b4"],
+    ["Priorità A",ap.filter(s=>s.cat==="A").length,"aperti","#e53935"],
+    ["Vivi confermati",ap.reduce((a,s)=>a+s.vivi,0),"sotto macerie","#e53935"],
+    ["Dispersi",ap.reduce((a,s)=>a+s.disp,0),"presunti","#fb8c00"],
+    ["Estratti",ev+ed,ev+" vivi · "+ed+" dec.","#43a047"],
+    ["Siti chiusi",Si.length-ap.length,"completati","#43a047"]];
+  $("#kpi").innerHTML = K.map(k=>`<div class="k" style="--c:${k[3]}"><small>${k[0]}</small><b class="cond">${k[1]}</b><span>${esc(k[2])}</span></div>`).join("");
+}
+function disegnaTeam(){
+  $("#legT").innerHTML = Object.keys(TST).map(k=>`<span><i style="background:${TST[k][0]};border-radius:.2rem"></i>${k}</span>`).join("");
+  const T = Q.team, now = Date.now();
+  if(!T.length){ $("#gantt").innerHTML = `<div class="vuoto">Nessuna scheda squadra (SGO 12) per questo evento.<br>Quando un comando la compila in SGO USAR, il team compare qui da solo.</div>`; }
+  else {
+    const tt = T.flatMap(t=>[t.da, t.eta||t.da, t.arrivo||t.da]).concat([now]);
+    let a = Math.min(...tt) - 30*60e3, b = Math.max(...tt) + 60*60e3; if(b-a < 6*3600e3) b = a + 6*3600e3;
+    const pct = v => ((Math.max(a,Math.min(b,v))-a)/(b-a)*100).toFixed(2)+"%";
+    const step = (b-a) > 18*3600e3 ? 3 : (b-a) > 9*3600e3 ? 2 : 1, ticks = [];
+    for(let h=new Date(a); h<=b; h=new Date(h.getTime()+3600e3)){ if(h.getMinutes()) h.setMinutes(60,0,0); if(h.getHours()%step===0 && h<=b) ticks.push(h.getTime()); }
+    if(!SELT || !T.some(t=>t.id===SELT)) SELT = T[0].id;
+    $("#gantt").innerHTML = `<div class="gantt-h"><div></div><div class="ax">${ticks.map(x=>`<span style="left:${pct(x)}">${hm(x)}</span>`).join("")}</div></div>`+
+      T.map(t=>{ const c=TST[t.st], fine=t.arrivo||t.eta||now, prog = t.arrivo?100:Math.max(0,Math.min(100,(now-t.da)/Math.max(1,(fine-t.da))*100));
+        return `<button class="trow ${t.id===SELT?"sel":""}" data-team="${esc(t.id)}" style="--c:${c[0]};--cs:${c[2]}">
+          <div><div class="n">${esc(t.id)} <span class="badge ${t.st==="ETA SUPERATO"?"blink":""}" style="background:${c[0]};color:${c[1]}">${t.st}</span></div>
+          <div class="d">${t.pers} op. · ${t.k9} K9${t.prov?" · "+esc(t.prov):""}</div></div>
+          <div class="trk"><div class="bar" style="left:${pct(t.da)};width:calc(${pct(fine)} - ${pct(t.da)})"><i style="width:${prog.toFixed(0)}%"></i></div>
+          <span class="eta" style="left:${pct(fine)}">${t.arrivo?"arrivato "+hm(t.arrivo):t.eta?"ETA "+hm(t.eta):"ETA non indicato"}</span>
+          <div class="now" style="left:${pct(now)}"></div></div></button>`; }).join("");
+  }
+  // risorse
+  const sul = T.filter(t=>t.arrivo), e2 = T.filter(t=>!t.arrivo && t.eta && t.eta-now<=2*3600e3), olt = T.filter(t=>!t.arrivo && !(t.eta && t.eta-now<=2*3600e3));
+  const somma = (L,f)=>L.reduce((a,t)=>a+f(t),0), conta = c => L => L.filter(t=>t.caps.includes(c)).length;
+  const R = [["Personale",t=>t.pers],["Unità cinofile K9",t=>t.k9],["Ingegneri strutturisti",t=>t.str],["Team con ricerca tecnica",t=>t.caps.includes("Ricerca tecnica")?1:0],["Team con sanità / medici",t=>t.caps.includes("Sanità")?1:0],["Team con NBCR",t=>t.caps.includes("NBCR")?1:0]];
+  $("#risorse").innerHTML = `<table class="t"><thead><tr><th scope="col" style="width:40%">Risorsa</th><th class="c" scope="col">Sul posto</th><th class="c" scope="col">Entro 2 h</th><th class="c" scope="col">Oltre / senza ETA</th><th class="c" scope="col">Totale</th></tr></thead><tbody>`+
+    R.map(r=>`<tr><th scope="row" style="font-weight:500">${r[0]}</th><td class="c" style="color:#81c784;font-weight:700">${somma(sul,r[1])}</td><td class="c">${somma(e2,r[1])}</td><td class="c">${somma(olt,r[1])}</td><td class="c" style="font-weight:800">${somma(T,r[1])}</td></tr>`).join("")+`</tbody></table>`;
+  // dettaglio
+  const t = T.find(x=>x.id===SELT);
+  $("#teamDet").innerHTML = !t ? `<div class="vuoto">Scegli un team per vedere i dettagli</div>` : (()=>{ const c=TST[t.st]; return `
+    <small style="font-size:.7rem;color:var(--mu);letter-spacing:.06em">TEAM SELEZIONATO</small>
+    <div class="row" style="align-items:center;margin:.2rem 0 .5rem"><b class="cond" style="font-size:1.8rem">${esc(t.id)}</b><span class="badge" style="background:${c[0]};color:${c[1]}">${t.st}</span></div>
+    <div style="font-size:.85rem;color:var(--mu2);margin-bottom:.5rem">${esc(t.nome)}${t.prov?" · "+esc(t.prov):""}${t.assetto?" · assetto "+esc(t.assetto):""}</div>
+    <div class="box3"><div>Scheda ricevuta<b>${hm(t.da)}</b></div><div>Arrivo previsto<b style="color:${t.st==="ETA SUPERATO"?"#ffb300":"inherit"}">${t.eta?hm(t.eta):"—"}</b></div><div>Arrivato al CRS<b style="color:#81c784">${t.arrivo?hm(t.arrivo):"—"}</b></div></div>
+    <div style="font-size:.82rem;color:var(--mu2);margin:.7rem 0">Ingresso: <b>${esc(t.ingresso||"—")}</b>${t.mezzo?" · "+esc(t.mezzo):""}<br>Autonomia acqua/cibo: <b>${esc(t.acqua||"?")} / ${esc(t.cibo||"?")} gg</b>${t.radio?"<br>Radio: <b>"+esc(t.radio)+"</b>":""}${t.ref?"<br>Referente: <b>"+esc(t.ref)+"</b>":""}</div>
+    <div>${t.caps.map(x=>`<span class="chip">${x}</span>`).join("")||'<span style="color:var(--mu);font-size:.8rem">Capacità non indicate</span>'}</div>
+    <div class="box3" style="margin-top:.5rem"><div>Personale<b>${t.pers}</b></div><div>Cinofili K9<b>${t.k9}</b></div><div>Strutturisti<b>${t.str}</b></div></div>
+    ${t.altre?`<div style="font-size:.8rem;color:var(--mu2);margin-top:.6rem">Altre capacità: ${esc(t.altre)}</div>`:""}
+    ${RUOLO==="admin"?`<div class="row solo-op" style="margin-top:.9rem">${t.arrivo?`<button class="btn" data-arr="0">Annulla arrivo</button>`:`<button class="btn g" data-arr="1">✔ Segna ARRIVATO al CRS</button>`}</div>`:""}
+    ${t.st==="ETA SUPERATO"?`<div style="margin-top:.8rem;padding:.6rem .7rem;border-radius:.5rem;background:rgba(255,179,0,.12);border:1px solid #6b5000;font-size:.82rem">⚠️ L'arrivo previsto è passato. Il capo team aggiorna A16/A17 nella sua scheda SGO 12 e la dashboard si corregge da sola.</div>`:""}`; })();
+}
+let MAP=null, LAY=null, SLAY=null, FIT="";
+function creaMappa(){
+  if(MAP || !window.L) return;
+  MAP = L.map("map",{zoomControl:true, attributionControl:true}).setView([39.22,9.12],12);
+  const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19, attribution:"Esri World Imagery"});
+  const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19, attribution:"© OpenStreetMap"});
+  const topo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17, attribution:"© OpenTopoMap"});
+  const base = {"Satellite":sat, "Stradale (OSM)":osm, "Topografica":topo}, scelta = store.get("sr.base")||"Satellite";
+  (base[scelta]||sat).addTo(MAP); L.control.layers(base,null,{position:"topright"}).addTo(MAP);
+  MAP.on("baselayerchange",e=>store.set("sr.base",e.name));
+  SLAY = L.layerGroup().addTo(MAP); LAY = L.layerGroup().addTo(MAP);
+}
+function inviluppo(p){ // poligono convesso attorno ai siti di un settore
+  p = p.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0]); if(p.length<3) return p;
+  const x=(o,a,b)=>(a[1]-o[1])*(b[0]-o[0])-(a[0]-o[0])*(b[1]-o[1]), lo=[], up=[];
+  p.forEach(q=>{ while(lo.length>=2 && x(lo[lo.length-2],lo[lo.length-1],q)<=0) lo.pop(); lo.push(q); });
+  p.slice().reverse().forEach(q=>{ while(up.length>=2 && x(up[up.length-2],up[up.length-1],q)<=0) up.pop(); up.push(q); });
+  return lo.slice(0,-1).concat(up.slice(0,-1));
+}
+function disegnaSiti(){
+  $("#legC").innerHTML = ["A","B","C","D"].map(k=>`<span><i style="background:${CAT[k][0]};color:${CAT[k][1]}">${k}</i>${CAT[k][2]}</span>`).join("");
+  const Si = Q.siti;
+  if(!SELS || !Si.some(s=>s.id===SELS)) SELS = (Si[0]||{}).id;
+  $("#listaSiti").innerHTML = Si.length ? Si.map(s=>{ const c=CAT[s.cat], st=STS[s.stato];
+    return `<button class="sito ${s.id===SELS?"sel":""} ${s.stato==="CHIUSO"?"chiuso":""}" data-sito="${esc(s.id)}">
+      <span class="cat cond" style="background:${c[0]};color:${c[1]}">${s.cat}</span>
+      <div style="flex:1;min-width:0"><div><b style="font-size:.95rem">${esc(s.id)}</b> <span style="font-size:.82rem;color:#cfd8e0">${esc(s.uso||s.ind)}</span>
+      <span class="badge" style="background:${coloreSettore(s.set)};color:#111;margin-left:.2rem">${esc(s.set)}</span></div>
+      <div style="font-size:.75rem;color:var(--mu);margin-top:.1rem">Team: <span style="color:var(--tx)">${esc(s.team||"—")}</span>${s.asr?" · ASR"+esc(s.asr):""}${s.ev+s.ed?` · estratti ${s.ev} vivi${s.ed?", "+s.ed+" dec.":""}`:""}</div></div>
+      <div class="nums"><div><b style="color:#ef5350">${s.vivi}</b>vivi</div><div><b style="color:#ffb74d">${s.disp}</b>disp.</div><div><b style="color:#b0bec5">${s.dec}</b>dec.</div></div>
+      <span class="st" style="background:${st[1]};color:${st[0]}">${s.stato}</span></button>`; }).join("")
+    : `<div class="vuoto">Nessun sito: i siti compaiono quando la squadra di valutazione compila il Triage (SGO 14).</div>`;
+  const s = Si.find(x=>x.id===SELS);
+  $("#sitoSel").innerHTML = !s ? `<span style="color:var(--mu);font-size:.85rem">Tocca un sito sulla mappa o nell'elenco</span>` : `
+    <span class="cat cond" style="width:3rem;height:3rem;border-radius:50%;background:${CAT[s.cat][0]};color:${CAT[s.cat][1]};font-size:1rem">${esc(s.id)}</span>
+    <div style="flex:1 1 16rem;font-size:.82rem"><b style="font-size:1rem">${esc(s.uso||"Sito "+s.id)}</b> <span style="color:var(--mu)">· settore ${esc(s.set)} · categoria ${s.cat}${s.dur?" ("+s.dur+")":""}</span><br>
+    <span style="color:var(--mu2)">${esc([s.ind,s.tipo,s.coll].filter(Boolean).join(" · "))}${s.ops?" · operazioni "+esc(s.ops):""}${s.stima?" · fine stimata "+esc(s.stima):""}</span>
+    ${s.rischi?`<br><span style="color:#ffcc80">Rischi: ${esc(s.rischi)}</span>`:""}${s.pos?"":`<br><span style="color:#ff8a80">Senza coordinate GPS (E2): non è sulla mappa</span>`}</div>
+    ${s.pos?`<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${s.pos[0]},${s.pos[1]}">Apri navigatore</a>`:""}`;
+  // mappa
+  creaMappa(); if(!MAP) return;
+  LAY.clearLayers(); SLAY.clearLayers();
+  const conPos = Si.filter(x=>x.pos), perSet = {};
+  conPos.forEach(x=>(perSet[x.set]=perSet[x.set]||[]).push(x.pos));
+  Object.keys(perSet).forEach(k=>{ const p = perSet[k], col = coloreSettore(k);
+    if(p.length>=3) L.polygon(inviluppo(p),{color:col, weight:2, dashArray:"6 5", fillOpacity:.10, interactive:false}).addTo(SLAY);
+    else p.forEach(q=>L.circle(q,{radius:90, color:col, weight:2, dashArray:"6 5", fillOpacity:.08, interactive:false}).addTo(SLAY));
+    const top = p.reduce((a,q)=>q[0]>a[0]?q:a, p[0]), lng = p.reduce((a,q)=>a+q[1],0)/p.length;
+    L.marker([top[0],lng],{interactive:false, icon:L.divIcon({className:"", iconSize:[120,20], iconAnchor:[60,62], html:`<div class="lbl-set" style="text-align:center;border-radius:.3rem;padding:.1rem .3rem;border:1px solid ${col}!important">SETTORE ${esc(k)}</div>`})}).addTo(SLAY); });
+  conPos.forEach(x=>{ const c=CAT[x.cat], st=STS[x.stato];
+    const ic = L.divIcon({className:"", iconSize:[60,60], iconAnchor:[30,22], html:`<div class="mk ${x.id===SELS?"sel":""}" style="opacity:${x.stato==="CHIUSO"?.7:1}"><b style="background:${c[0]};color:${c[1]}">${esc(x.id)}</b><i style="color:${st[0]}">${x.stato}</i></div>`});
+    L.marker(x.pos,{icon:ic, zIndexOffset: x.id===SELS?1000:0}).on("click",()=>{ SELS=x.id; disegnaSiti(); }).addTo(LAY); });
+  if(TAB!=="siti") return;                     // la mappa si inquadra solo quando è visibile
+  const firma = conPos.map(x=>x.id).join();
+  setTimeout(()=>{ MAP.invalidateSize(); if(firma && firma!==FIT){ FIT = firma; MAP.fitBounds(L.latLngBounds(conPos.map(x=>x.pos)).pad(.15),{maxZoom:17}); } },80);
+}
+function sintesi(d){ const f=d.f, c = f.F8||catDi(f);
+  switch(d.mod){
+    case "12": return `Team ${f.A0||""} ${f.A2||""}: ${f.A3||"?"} op., ${f.A4||0} K9 · arrivo ${f.A16||""} ${f.A17||""}${f.A18?" a "+f.A18:""}`;
+    case "13": return `Assegnazione sito ${f.A0||"?"} a ${f.A1||"?"}${f.B1?" · "+f.B1:""}`;
+    case "14": return `Triage cat. ${c}: ${f.F4||0} vivi, ${f.F6||0} dispersi, ${f.F7||0} deceduti${f.E5?" · "+f.E5:""}`;
+    case "15": return `Rapporto n.${f.G11||"?"}${f.G6?" · ASR"+f.G6:""}${si(f.G12)?" · SITO COMPLETATO":""} · contatti vivi ${f.G14||0}, dispersi ${f.G13||0}`;
+    case "16": return `Vittima n.${f.V1||"?"} ${String(f.V9||"").toUpperCase()}${f.V10?" · lesioni "+f.V10:""}${f.V11?" · a "+f.V11:""}`;
+    case "09": return `Scheda disperso n.${f.num||d.num}${si(f.rinv)?" · RINVENUTO":""}${f.loc?" · "+f.loc:""}`;
+    case "08": return `Intervista${f.ndisp?": "+f.ndisp:""}`;
+    case "17": return `Situazione ${f.tipo||""} ${f.s3||""}: ${f.s10||0} siti, ${f.s11a||0} attivi, ${f.s11c||0} chiusi`;
+  } return ""; }
+function sitoDi(d){ const f=d.f; return (f.E1||f.A0&&d.mod==="13"&&f.A0||f.idsito||(d.head||{}).sito||"").toUpperCase(); }
+function teamDoc(d){ const f=d.f; return f.F1||f.G4||f.G3||(d.mod==="13"?f.A1:"")||(d.mod==="12"?f.A0:"")||f.idsq||""; }
+function disegnaReport(){
+  const R = S.docs.slice().sort((a,b)=>b.upd-a.upd), set = [...new Set(R.map(d=>settoreDi(sitoDi(d))).filter(x=>x!=="?"))].sort();
+  $("#fMod").innerHTML = `<small>MODULO</small>`+["TUTTI","14","15","16","13","12","09","08","17"].map(k=>`<button class="pill ${FMOD===k?"on":""}" data-fmod="${k}">${k==="TUTTI"?"TUTTI":k+" "+MODS[k][0]}</button>`).join("");
+  $("#fSet").innerHTML = `<small>SETTORE</small>`+["TUTTI"].concat(set).map(k=>`<button class="pill ${FSET===k?"on":""}" data-fset="${k}">${k==="TUTTI"?"TUTTI":"Settore "+k}</button>`).join("");
+  const q = ($("#cerca").value||"").trim().toUpperCase();
+  const L2 = R.filter(d=>(FMOD==="TUTTI"||d.mod===FMOD) && (FSET==="TUTTI"||settoreDi(sitoDi(d))===FSET))
+    .map(d=>({d, sito:sitoDi(d), team:teamDoc(d), sin:sintesi(d)})).filter(x=>!q || (x.sito+" "+x.team+" "+x.sin+" "+(x.d.f.cnome||"")).toUpperCase().includes(q));
+  $("#repTab").innerHTML = L2.length ? `<table class="t" style="min-width:52rem"><thead><tr><th scope="col" style="width:9%">Ora</th><th scope="col" style="width:13%">Modulo</th><th scope="col" style="width:8%">Sito</th><th scope="col" style="width:12%">Team</th><th scope="col" style="width:44%">Sintesi</th><th scope="col" style="width:14%">Compilato da</th></tr></thead><tbody>`+
+    L2.map(x=>{ const m=MODS[x.d.mod]||[x.d.mod,"#263238","#b0bec5"]; return `<tr><td style="font-weight:700">${dhm(x.d.upd)}</td><td><span class="mod" style="background:${m[1]};color:${m[2]}">${x.d.mod} ${m[0]}</span></td><td style="font-weight:800">${esc(x.sito||"—")}</td><td>${esc(x.team||"—")}</td><td style="color:#cfd8e0">${esc(x.sin)}</td><td style="color:var(--mu)">${esc(x.d.f.cnome||x.d.by||"")}</td></tr>`; }).join("")+`</tbody></table>`
+    : `<div class="vuoto">Nessun modulo con questi filtri.</div>`;
+}
+
+/* ---------------- meteo (Open-Meteo, come SGO e suite) ---------------- */
+let MET = {k:"", t:0};
+const WMO = {0:"sereno",1:"poco nuvoloso",2:"parz. nuvoloso",3:"coperto",45:"nebbia",48:"nebbia",51:"pioviggine",53:"pioviggine",55:"pioviggine",61:"pioggia debole",63:"pioggia",65:"pioggia forte",71:"neve",73:"neve",75:"neve forte",80:"rovesci",81:"rovesci",82:"rovesci forti",95:"temporale",96:"temporale",99:"temporale"};
+const DIR = g => ["N","NE","E","SE","S","SO","O","NO"][Math.round(((g%360)+360)%360/45)%8];
+async function meteo(){
+  const ev = S.eventi.find(e=>e.id===S.ev) || {}, pos = (Q.siti.find(s=>s.pos)||{}).pos || coord((S.docs.find(d=>d.mod==="12"&&coord(d.f.C13))||{f:{}}).f.C13);
+  const k = (pos?pos.join():"")+"|"+(ev.luogo||"");
+  if(k===MET.k && Date.now()-MET.t < 10*60e3) return; MET = {k, t:Date.now()};
+  try{
+    let lat, lon, nome = ev.luogo||"";
+    if(pos){ [lat,lon] = pos; } else if(ev.luogo){ const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=it&country=IT&name="+encodeURIComponent(ev.luogo))).json(); const r=(g.results||[])[0]; if(r){ lat=r.latitude; lon=r.longitude; nome=r.name+(r.admin2?" ("+r.admin2+")":""); } }
+    if(lat==null){ lat=39.2238; lon=9.1217; nome = nome||"Cagliari"; }
+    const m = DEMO ? {current:{temperature_2m:14,weather_code:2,wind_speed_10m:22,wind_direction_10m:315,wind_gusts_10m:38,relative_humidity_2m:72}} :
+      await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone=Europe%2FRome`)).json();
+    const c = m.current||{};
+    $("#meteo").href = `https://www.windy.com/${lat.toFixed(3)}/${lon.toFixed(3)}?${lat.toFixed(3)},${lon.toFixed(3)},11`;
+    $("#meteo").innerHTML = `<div><span class="t cond">${Math.round(c.temperature_2m)}°C</span> <span style="font-size:.8rem;color:var(--mu2)">${WMO[c.weather_code]||""}</span><small>umidità ${c.relative_humidity_2m}%</small></div>
+      <div class="w"><span class="t cond" style="font-size:1.25rem"><span style="display:inline-block;transform:rotate(${(c.wind_direction_10m+180)%360}deg)">↑</span> ${DIR(c.wind_direction_10m)} ${Math.round(c.wind_speed_10m)}</span> <span style="font-size:.75rem;color:var(--mu2)">km/h</span><small style="color:#ffcc80">raffiche ${Math.round(c.wind_gusts_10m)} km/h</small></div>
+      <div class="w" style="font-size:.78rem"><b>${esc(nome||"Luogo evento")}</b><small>${lat.toFixed(4)} N · ${lon.toFixed(4)} E</small><small style="color:#7fb8ff">apri Windy ›</small></div>`;
+  }catch(e){ $("#meteo").textContent = "Meteo non disponibile"; }
+}
+
+/* ---------------- collegamento al motore ---------------- */
+async function api(azione, dati){
+  const r = await fetch(CONFIG.API_URL,{method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(Object.assign({azione, token:TOKEN, vk:VK}, dati||{}))});
+  return r.json();
+}
+function rete(ok, testo){ $("#netDot").className = "dot"+(ok?"":" ko"); $("#netTx").textContent = testo;
+  $("#banner").innerHTML = DEMO ? `<div class="banner demo">DATI DI ESEMPIO · la pagina non è ancora collegata al motore</div>` : (!ok && ERR>=2 ? `<div class="banner ko">⚠️ Collegamento perso dalle ${hm(ULTIMO)}: i dati mostrati potrebbero non essere aggiornati</div>` : ""); }
+async function aggiorna(){
+  if(DEMO){ if(!VK) RUOLO = "admin"; ruolo(); S = Object.assign(S, demo()); ULTIMO = Date.now(); rete(true,"DEMO · agg. "+hm(ULTIMO)); disegna(); return; }
+  if(!TOKEN && !VK) return chiediPin();
+  try{
+    const r = await api("stato",{ev:S.ev});
+    if(!r.ok){ if(r.scaduto){ esci(true); return; } throw new Error(r.errore); }
+    S = {eventi:r.eventi, ev:r.ev, docs:r.docs, imp:r.imp||{}, visore:r.visore||""}; store.set("sr.ev", S.ev);
+    RUOLO = r.ruolo; ERR = 0; ULTIMO = Date.now(); rete(true, "LIVE · agg. "+new Date().toLocaleTimeString("it-IT")); ruolo(); disegna();
+  }catch(e){ ERR++; rete(false, "non collegato"); }
+}
+async function salvaImp(imp){
+  if(DEMO){ S.imp = Object.assign({}, S.imp, imp, {arrivi:Object.assign({}, S.imp.arrivi, imp.arrivi||{}), colori:Object.assign({}, S.imp.colori, imp.colori||{})}); Object.keys(S.imp.arrivi).forEach(k=>{ if(!S.imp.arrivi[k]) delete S.imp.arrivi[k]; }); disegna(); return true; }
+  try{ const r = await api("salvaImp",{ev:S.ev, imp}); if(!r.ok) throw new Error(r.errore); S.imp = r.imp; disegna(); return true; }catch(e){ toast("⚠️ "+e.message); return false; }
+}
+
+/* ---------------- accesso ---------------- */
+function ruolo(){ const b=$("#ruoloB"), M={admin:["ADMIN","#4a1f1f","#ff8a80"], management:["SOLA LETTURA · MANAGEMENT","#1d3550","#90caf9"], visore:["VISORE","#263238","#b0bec5"]}[RUOLO]||["",""," "];
+  b.textContent = M[0]; b.style.background = M[1]; b.style.color = M[2]; $("#bAdmin").hidden = RUOLO!=="admin"; }
+function chiediPin(err){
+  if($("#ovPin")) return;
+  const o = document.createElement("div"); o.className="ov"; o.id="ovPin";
+  o.innerHTML = `<div class="dlg"><div class="logos" style="justify-content:center;margin-bottom:.6rem"><img src="logo-vvf.png" alt=""><img src="icon-192.png" alt="" style="width:3.6rem;height:3.6rem"><img src="logo-usar.png" alt=""></div>
+    <h2 class="cond" style="text-align:center">USAR-SITREP</h2><p style="text-align:center">Quadro di situazione per il management.<br>Accesso riservato: scrivi il tuo nome e il PIN.</p>
+    <div class="fld"><label for="lgN">Nome e cognome</label><input class="in" id="lgN" autocomplete="name" value="${esc(NOME)}" style="text-transform:uppercase"></div>
+    <div class="fld"><label for="lgP">PIN</label><input class="in" id="lgP" type="password" inputmode="numeric" autocomplete="off"></div>
+    <div id="lgE" style="color:#ff8a80;font-size:.85rem;min-height:1.2rem">${esc(err||"")}</div>
+    <button class="btn r" id="lgOk" style="width:100%;margin-top:.3rem">ENTRA</button></div>`;
+  document.body.appendChild(o);
+  const vai = async()=>{ const nome=$("#lgN").value.trim().toUpperCase(), pin=$("#lgP").value.trim(); if(!nome) return $("#lgE").textContent="Scrivi il tuo nome";
+    $("#lgOk").disabled=true; $("#lgE").textContent="Controllo…";
+    try{ const r = await api("login",{nome,pin}); if(!r.ok){ $("#lgE").textContent=r.errore; $("#lgOk").disabled=false; return; }
+      TOKEN=r.token; RUOLO=r.ruolo; NOME=r.nome; store.set("sr.tk",TOKEN); store.set("sr.ruolo",RUOLO); store.set("sr.nome",NOME); o.remove(); ruolo(); aggiorna();
+    }catch(e){ $("#lgE").textContent="Serve la rete per entrare"; $("#lgOk").disabled=false; } };
+  $("#lgOk").onclick = vai; $("#lgP").onkeydown = e=>{ if(e.key==="Enter") vai(); };
+}
+function esci(scaduto){ TOKEN=null; store.set("sr.tk",null); store.set("sr.ruolo",null); RUOLO=""; ruolo(); chiediPin(scaduto?"Accesso scaduto: rientra con il PIN":""); }
+
+/* ---------------- finestre: admin e info ---------------- */
+function finestra(html){ const o=document.createElement("div"); o.className="ov"; o.innerHTML=`<div class="dlg">${html}</div>`; o.addEventListener("click",e=>{ if(e.target===o||e.target.dataset.chiudi!==undefined) o.remove(); }); document.body.appendChild(o); return o; }
+function pannelloAdmin(){
+  const set = [...new Set(Q.siti.map(s=>s.set))].sort(), amb = S.imp.ambito||"";
+  const o = finestra(`<h2 class="cond">⚙ Amministrazione evento</h2><p>Le impostazioni valgono solo per l'evento scelto e si salvano nel foglio di SITREP. L'archivio SGO non viene toccato.</p>
+    <div class="fld"><label>Ambito dell'evento (serve per gli avvisi Telegram della Fase 2)</label>
+      <div class="row">${[["REGIONALE","Regionale · SAR_01"],["COMANDO CA","Comando Cagliari"]].map(a=>`<button class="pill ${amb===a[0]?"on":""}" data-amb="${a[0]}">${a[1]}</button>`).join("")}</div></div>
+    <div class="fld"><label>Colore dei settori (sulla mappa e negli elenchi)</label>
+      <div class="row">${set.length?set.map(s=>`<label style="display:flex;align-items:center;gap:.35rem;background:var(--p3);padding:.3rem .5rem;border-radius:.5rem">Settore <b>${esc(s)}</b><input type="color" data-col="${esc(s)}" value="${coloreSettore(s)}" style="width:2.4rem;height:2rem;border:none;background:none"></label>`).join(""):'<span style="color:var(--mu);font-size:.85rem">I settori compaiono con i primi siti</span>'}</div></div>
+    <div class="fld"><label>Link visore (sola lettura, senza PIN: per maxischermi, proiettori, PCU)</label>
+      <div class="row" style="align-items:center"><div id="qr" style="background:#fff;padding:.4rem;border-radius:.4rem"></div>
+      <div style="flex:1;min-width:12rem;font-size:.75rem;word-break:break-all;color:var(--mu2)" id="vLink">${esc(S.visore||(DEMO?"(in demo il link non esiste)":"—"))}</div></div>
+      <div class="row" style="margin-top:.5rem"><button class="btn" id="vCopia">Copia link</button><button class="btn" id="vNuovo">Crea nuovo link (il vecchio smette di funzionare)</button></div></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn r" data-chiudi>Chiudi</button></div>`);
+  const qr = () => { $("#qr",o).innerHTML=""; if(S.visore && window.QRCode) new QRCode($("#qr",o),{text:S.visore,width:110,height:110}); }; qr();
+  $$("[data-amb]",o).forEach(b=>b.onclick=async()=>{ if(await salvaImp({ambito:b.dataset.amb})){ $$("[data-amb]",o).forEach(x=>x.classList.toggle("on",x===b)); toast("Ambito salvato"); } });
+  $$("[data-col]",o).forEach(i=>i.onchange=()=>salvaImp({colori:{[i.dataset.col]:i.value}}).then(ok=>ok&&toast("Colore salvato")));
+  $("#vCopia",o).onclick=()=>{ if(!S.visore) return; navigator.clipboard.writeText(S.visore).then(()=>toast("Link copiato")); };
+  $("#vNuovo",o).onclick=async()=>{ if(DEMO) return toast("In demo non serve"); if(!confirm("Creare un nuovo link visore? Chi usa il vecchio non vedrà più la dashboard.")) return;
+    const r = await api("visore"); if(r.ok){ S.visore=r.link; $("#vLink",o).textContent=r.link; qr(); toast("Nuovo link creato"); } else toast(r.errore); };
+}
+function info(){ finestra(`<h2 class="cond">USAR-SITREP</h2><p><b>SITuation REPort</b> · quadro di situazione per il management USAR, alimentato dai moduli di SGO USAR dell'evento aperto.</p>
+  <p style="font-size:.85rem">Team dalla scheda squadra (SGO 12) · siti dal triage (14), assegnazione (13), rapporto sito (15) · vittime dall'estricazione (16) · report di tutti i moduli. I dati personali (nomi, telefoni, foto) non vengono mostrati.</p>
+  <p style="font-size:.85rem">Versione ${VERSIONE} · ${REVISIONE}<br>Ideata e realizzata da <b>VE Alessio Corvino – Comando VVF Cagliari</b><br>Iniziativa non ufficiale: non sostituisce la documentazione ufficiale CNVVF.</p>
+  <div class="row" style="justify-content:flex-end"><button class="btn r" data-chiudi>Chiudi</button></div>`); }
+
+/* ---------------- modalità parete ---------------- */
+let PARETE = null;
+function parete(on){ clearInterval(PARETE); PARETE=null; $("#bParete").textContent = on ? "■ Ferma parete" : "▶ Parete";
+  if(on){ const ord=["team","siti","rep"]; PARETE=setInterval(()=>vaiTab(ord[(ord.indexOf(TAB)+1)%3]), 45000); } }
+function vaiTab(t){ TAB=t; $$(".tab-b").forEach(b=>b.classList.toggle("on",b.dataset.t===t)); $$(".tab").forEach(x=>x.classList.toggle("on",x.id==="t"+t)); if(t==="siti") setTimeout(disegnaSiti,30); }
+
+/* ---------------- eventi della pagina ---------------- */
+document.addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  if(b.dataset.t) vaiTab(b.dataset.t);
+  if(b.dataset.team){ SELT=b.dataset.team; disegnaTeam(); }
+  if(b.dataset.sito){ SELS=b.dataset.sito; disegnaSiti(); const s=Q.siti.find(x=>x.id===SELS); if(MAP && s && s.pos) MAP.panTo(s.pos); }
+  if(b.dataset.fmod){ FMOD=b.dataset.fmod; disegnaReport(); }
+  if(b.dataset.fset){ FSET=b.dataset.fset; disegnaReport(); }
+  if(b.dataset.arr!==undefined && RUOLO==="admin"){ salvaImp({arrivi:{[SELT]: b.dataset.arr==="1" ? Date.now() : 0}}).then(ok=>ok&&toast(b.dataset.arr==="1"?"Arrivo segnato":"Arrivo annullato")); }
+});
+$("#cerca").oninput = disegnaReport;
+$("#evSel").onchange = e=>{ S.ev = e.target.value; store.set("sr.ev",S.ev); SELT=SELS=null; FIT=""; aggiorna(); };
+$("#bParete").onclick = ()=>parete(!PARETE);
+$("#bFull").onclick = ()=>{ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(()=>toast("Schermo intero non disponibile")); };
+$("#bAdmin").onclick = pannelloAdmin; $("#bInfo").onclick = info; $("#bEsci").onclick = ()=>esci(false);
+function orologio(){ const d=new Date(); $("#ck").textContent=d.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}); $("#ckD").textContent=d.toLocaleDateString("it-IT",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric"}); }
+orologio(); setInterval(orologio,1000);
+setInterval(()=>{ if(!document.hidden) aggiorna(); }, 30000);
+setInterval(()=>{ if(Q.team.length) { disegnaTeam(); disegnaKpi(); } }, 60000);   // l'ora che passa sposta le barre
+$("#verF").textContent = "USAR-SITREP v"+VERSIONE;
+if(RUOLO==="visore" || /[?&]parete/.test(location.search)){ parete(true); }
+ruolo(); aggiorna();
+
+/* ---------------- dati di esempio ---------------- */
+function demo(){
+  const oggi = new Date(), t = (h,m)=>{ const d=new Date(oggi); d.setHours(h,m,0,0); return d; }, ora = Date.now();
+  const rel = min => new Date(ora+min*60e3), ymd = d => d.toISOString().slice(0,10), hh = d => d.toTimeString().slice(0,5);
+  const D = []; let k = 0; const doc = (mod, f, minFa) => D.push({id:"D"+(++k), mod, num:1, f, head:{}, upd:ora-minFa*60e3, cr:ora-(minFa+5)*60e3, by:"DEMO"});
+  const fs = (A0,A2,A1,A3,A4,eta,caps,A12n,minFa)=>doc("12",Object.assign({A0,A2,A1,A3,A4,A5:"Medium",A16:ymd(eta),A17:hh(eta),A18:"CRS",B1:"3",B2:"3",A12n,C12:"CH 5"},caps),minFa);
+  fs("SAR-01 NU","USAR-M SARDEGNA","COMANDO NUORO",12,2,rel(-25),{A7:"si",A8:"si",A9:"si"},0,140);
+  fs("SAR-01 CA","USAR-M SARDEGNA","COMANDO CAGLIARI",22,2,rel(20),{A7:"si",A8:"si",A9:"si",A10:"si",A11:"si",A12:"si",A14:"si"},2,110);
+  fs("SAR-01 SS","USAR-M SARDEGNA","COMANDO SASSARI",18,1,rel(-15),{A7:"si",A8:"si",A9:"si"},0,95);
+  fs("SAR-01 OR","USAR-M SARDEGNA","COMANDO ORISTANO",10,0,rel(130),{A9:"si"},0,30);
+  fs("USAR-M LAZIO","USAR-M LAZIO","DIREZIONE LAZIO",38,4,rel(220),{A7:"si",A8:"si",A9:"si",A10:"si",A11:"si",A12:"si",A13:"si",A14:"si"},2,400);
+  const c0 = [39.2238,9.1217], p = (a,b)=>(c0[0]+a).toFixed(5)+", "+(c0[1]+b).toFixed(5);
+  const tri = (E1,E5,F4,F5,F6,F7,F8,pos,min,E3,F16)=>doc("14",{E1,E5,F4,F5,F6,F7,F8,E2:pos,E3,F9:"MURATURA",F13:"PANCAKE",F15:["A: Ricerca UU.CC. K9 / tecnica","B: Puntelli e supporti"],F16,F1:"ASSESSMENT 1",cnome:"CS ROSSI"},min);
+  tri("A-1","ABITAZIONE 2 PIANI",2,"si",1,0,"A",p(.004,-.006),120,"VIA ROMA 12","FUGA GAS CHIUSA");
+  tri("A-2","SCUOLA MEDIA",3,"no",4,0,"B",p(.0015,-.0025),100,"PIAZZA GARIBALDI","MURO PERICOLANTE SU STRADA");
+  tri("A-3","PALAZZINA 3 PIANI",0,"",2,0,"C",p(.006,-.002),90,"VIA MAZZINI 4","");
+  tri("B-1","CONDOMINIO 5 PIANI",1,"si",2,0,"A",p(.0045,.005),80,"VIALE EUROPA 3","SOLAI INSTABILI LATO EST");
+  tri("B-2","CHIESA PARROCCHIALE",0,"",3,0,"C",p(.002,.008),70,"VIA CHIESA 8","CAMPANILE LESIONATO");
+  tri("B-3","CAPANNONE ARTIGIANALE",0,"",0,2,"D",p(.0065,.0085),60,"ZONA PIP LOTTO 4","");
+  tri("C-1","OSPEDALE ALA NORD",4,"no",6,1,"B",p(-.004,.002),50,"VIA SANITÀ 1","IMPIANTI OSSIGENO");
+  tri("C-2","ABITAZIONE 1 PIANO",1,"si",0,0,"A",p(-.0055,.006),160,"VIA MARE 40","");
+  doc("13",{A0:"B-1",A1:"SAR-01 CA",B1:"Livello 4",A4:"B"},40); doc("13",{A0:"C-1",A1:"USAR-M LAZIO",B1:"Livello 4",A4:"C"},35);
+  doc("15",{E1:"A-1",G4:"SAR-01 NU",G6:"4",G11:"1",G12:"no",G13:"1",G14:"2",cnome:"CS BIANCHI"},20);
+  doc("15",{E1:"C-2",G4:"SAR-01 NU",G6:"4",G11:"2",G12:"si",G13:"0",G14:"0",cnome:"CS BIANCHI"},45);
+  doc("16",{E1:"C-2",V1:"1",V9:"Viva",V10:"Lievi",V11:"Ambulanza",cnome:"CS BIANCHI"},50);
+  doc("09",{num:"1",idsito:"A-2",loc:"AULA PIANO TERRA"},85); doc("08",{idsito:"A-2",ndisp:"7 PERSONE PRESENTI AL MOMENTO DELLA SCOSSA"},88);
+  return {eventi:[{id:"EV-DEMO", nome:"SISMA SARDEGNA SUD", tipo:"Esercitazione", luogo:"CAGLIARI", stato:"aperto"}], ev:"EV-DEMO", docs:D,
+          imp: S.imp && S.imp._demo ? S.imp : {_demo:1, ambito:"REGIONALE", arrivi:{"SAR-01 NU": ora-20*60e3}}, visore:""};
+}
+</script>
+</body>
+</html>
