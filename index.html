@@ -108,6 +108,9 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;border:1px solid va
 .flt>small{width:4.5rem;font-size:.7rem;color:var(--mu)}
 .pill{min-height:2.1rem;padding:0 .75rem;border-radius:999px;border:1px solid var(--ln);background:transparent;color:var(--mu2);font-size:.78rem;font-weight:600}
 .pill.on{border-color:#7fb8ff;background:#1d3550;color:var(--tx)}
+.pill .cnt{display:inline-flex;align-items:center;justify-content:center;min-width:1.45rem;height:1.45rem;padding:0 .4rem;margin-left:.45rem;border-radius:999px;background:#2e6bd6;color:#fff;font-size:.74rem;font-weight:800;vertical-align:middle}
+.pill.on .cnt{background:#ffb300;color:#1a1300}
+.pill.zero .cnt{background:#3a4552;color:#9aa7b4}
 .mod{font-size:.68rem;font-weight:800;padding:.2rem .45rem;border-radius:.35rem;white-space:nowrap}
 input.cerca{min-height:2.4rem;width:16rem;border-radius:.5rem;border:1px solid var(--ln);background:var(--bg);color:var(--tx);padding:0 .7rem;font-size:.85rem}
 footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;padding:.5rem 1.4rem;border-top:1px solid var(--ln);font-size:.72rem;color:#8b98a5}
@@ -181,6 +184,8 @@ body.parete .solo-op{display:none!important}
         <div class="legenda" style="margin-top:.5rem"><span><b style="color:#ff5252">|</b> ora attuale</span><span>Barra piena = partiti (dal capo team) · tratteggiata = dalla scheda ricevuta</span><span>✔ orario confermato · 🕐 orario cambiato dal capo team</span></div>
         <h3 class="cond" style="margin:.9rem 0 .4rem;font-size:1.15rem">RISORSE · per pianificare i siti</h3>
         <div id="risorse"></div>
+        <div class="row" style="align-items:center;margin:.9rem 0 .4rem"><h3 class="cond" style="font-size:1.15rem;margin:0">SPECIALIZZAZIONI IN ARRIVO · dal manifesto (SGO 20) e MO.USAR</h3></div>
+        <div id="specT"></div>
       </div>
       <div class="card" style="flex:1 1 22rem" id="teamDet"></div>
     </div>
@@ -232,7 +237,7 @@ body.parete .solo-op{display:none!important}
    CONFIG.API_URL → motore Apps Script "USAR-SITREP – MOTORE"
    Senza API_URL (o con ?demo nell'indirizzo) mostra dati di esempio.
    ===================================================================== */
-const VERSIONE = "2.1", REVISIONE = "23/12/2026";
+const VERSIONE = "2.2", REVISIONE = "23/12/2026";
 const CONFIG = { API_URL:"https://script.google.com/macros/s/AKfycbz71lFPLRZFelJ5A7ODc9TL76IUJFgTdw7J5MqYdP0Pn49jD9in5df-xJhp8UTY9h7Z/exec" , SGO_URL:"https://usarsardegna.github.io/sgo-usar/" };
 const DEMO = !CONFIG.API_URL || /[?&]demo/.test(location.search);
 const $ = (s,r=document)=>r.querySelector(s), $$ = (s,r=document)=>[...r.querySelectorAll(s)];
@@ -343,6 +348,42 @@ function disegnaKpi(){
     ["Siti chiusi",Si.length-ap.length,"completati","#43a047"]];
   $("#kpi").innerHTML = K.map(k=>`<div class="k" style="--c:${k[3]}"><small>${k[0]}</small><b class="cond">${k[1]}</b><span>${esc(k[2])}</span></div>`).join("");
 }
+// persone del manifesto abbinate alla loro squadra (colonna «Modulo» della SGO 20)
+let TSP = "";
+const NSQ = x => String(x||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+function persTeam(T){
+  const X = S.pers; if(!X || !Array.isArray(X.p)) return [];
+  return X.p.filter(p=>p.man).map(p=>{ const q = NSQ(p.sq);
+    let t = q && T.find(t=>NSQ(t.id)===q || NSQ(t.nome)===q);
+    if(!t && q) t = T.find(t=>NSQ(t.id).includes(q) || q.includes(NSQ(t.id)));
+    if(!t && p.com){ const c = T.filter(t=>NSQ(t.prov).includes(NSQ(p.com))); if(c.length===1) t = c[0]; }
+    if(!t && T.length===1) t = T[0];
+    return Object.assign({}, p, {team: t||null}); });
+}
+function disegnaSpecTeam(T, now){
+  const box = $("#specT"); if(!box) return;
+  const P = persTeam(T), vis = RUOLO==="visore";
+  if(!S.pers || S.pers.errore){ box.innerHTML = `<div class="vuoto">Personale non disponibile (controlla ELENCO_ID nel motore).</div>`; return; }
+  if(!P.length){ box.innerHTML = `<div class="vuoto">Nessun manifesto del personale (SGO 20) per questo evento: le specializzazioni compaiono quando viene compilato.</div>`; return; }
+  const fase = t => !t ? "olt" : t.arrivo ? "sul" : (t.eta && t.eta-now<=2*3600e3) ? "e2" : "olt";
+  const specs = {}; P.forEach(p=>(p.spec||[]).forEach(x=>{ const o = specs[x] || (specs[x] = {sul:0,e2:0,olt:0,tot:0}); o[fase(p.team)]++; o.tot++; }));
+  const K = Object.keys(specs).sort(); if(TSP && !specs[TSP]) TSP = "";
+  const senza = P.filter(p=>!p.team).length;
+  let h = `<div class="flt"><small>FILTRA</small><button class="pill ${!TSP?"on":""}" data-tsp="">Tutte<span class="cnt">${P.length}</span></button>${K.map(k=>`<button class="pill ${TSP===k?"on":""}" data-tsp="${esc(k)}">${esc(k)}<span class="cnt">${specs[k].tot}</span></button>`).join("")}</div>`;
+  if(!TSP){
+    h += K.length ? `<table class="t"><thead><tr><th scope="col" style="width:40%">Specializzazione / patente</th><th class="c" scope="col">Sul posto</th><th class="c" scope="col">Entro 2 h</th><th class="c" scope="col">Oltre / senza ETA</th><th class="c" scope="col">Totale</th></tr></thead><tbody>`+
+      K.map(k=>{ const o = specs[k]; return `<tr><th scope="row" style="font-weight:500">${esc(k)}</th><td class="c" style="color:#81c784;font-weight:700">${o.sul}</td><td class="c">${o.e2}</td><td class="c">${o.olt}</td><td class="c" style="font-weight:800">${o.tot}</td></tr>`; }).join("")+`</tbody></table>` : `<div class="vuoto">Nessuna specializzazione registrata in MO.USAR per chi è nel manifesto.</div>`;
+  } else {
+    const L = P.filter(p=>(p.spec||[]).includes(TSP)).sort((a,b)=>({sul:0,e2:1,olt:2})[fase(a.team)]-({sul:0,e2:1,olt:2})[fase(b.team)]);
+    h += vis ? `<div class="vuoto">${L.length} con ${esc(TSP)} · nel visore non si mostrano i nomi.</div>` :
+      `<table class="t"><thead><tr><th scope="col" style="width:30%">Cognome e nome</th><th scope="col" style="width:14%">Squadra</th><th scope="col" style="width:22%">Stato squadra</th><th scope="col">Comando · qualifica</th></tr></thead><tbody>`+
+      L.map(p=>{ const t = p.team, c = t ? TST[t.st] : null; return `<tr><td style="font-weight:700">${esc(p.nome||"")}</td><td>${t?`<button class="nb" data-team="${esc(t.id)}" style="min-height:1.8rem;padding:0 .5rem">${esc(t.id)}</button>`:`<span style="color:#ffcc80">${esc(p.sq||"non indicata")}</span>`}</td>
+        <td>${t?`<span class="badge" style="background:${c[0]};color:${c[1]}">${t.st}</span> <span style="font-size:.75rem;color:var(--mu2)">${t.arrivo?"dal "+ora2(t.arrivo):t.eta?"ETA "+ora2(t.eta):""}</span>`:`<span style="font-size:.75rem;color:var(--mu)">squadra non trovata tra le SGO 12</span>`}</td>
+        <td style="color:#cfd8e0">${esc(p.com||"")}${p.qual?" · "+esc(p.qual):""}</td></tr>`; }).join("")+`</tbody></table>`;
+  }
+  h += `<div class="legenda" style="margin-top:.4rem"><span>Squadra dalla colonna «Modulo» del manifesto SGO 20 · specializzazioni e patenti dal foglio madre MO.USAR</span>${senza?`<span style="color:#ffcc80">${senza} persone con squadra non trovata tra le schede SGO 12: contate in «Oltre / senza ETA»</span>`:""}</div>`;
+  box.innerHTML = h;
+}
 function disegnaTeam(){
   $("#legT").innerHTML = Object.keys(TST).map(k=>`<span><i style="background:${TST[k][0]};border-radius:.2rem"></i>${k}</span>`).join("");
   const T = Q.team, now = Date.now();
@@ -372,6 +413,7 @@ function disegnaTeam(){
   const R = [["Personale",t=>t.pers],["Unità cinofile K9",t=>t.k9],["Ingegneri strutturisti",t=>t.str],["Team con ricerca tecnica",t=>t.caps.includes("Ricerca tecnica")?1:0],["Team con sanità / medici",t=>t.caps.includes("Sanità")?1:0],["Team con NBCR",t=>t.caps.includes("NBCR")?1:0]];
   $("#risorse").innerHTML = `<table class="t"><thead><tr><th scope="col" style="width:40%">Risorsa</th><th class="c" scope="col">Sul posto</th><th class="c" scope="col">Entro 2 h</th><th class="c" scope="col">Oltre / senza ETA</th><th class="c" scope="col">Totale</th></tr></thead><tbody>`+
     R.map(r=>`<tr><th scope="row" style="font-weight:500">${r[0]}</th><td class="c" style="color:#81c784;font-weight:700">${somma(sul,r[1])}</td><td class="c">${somma(e2,r[1])}</td><td class="c">${somma(olt,r[1])}</td><td class="c" style="font-weight:800">${somma(T,r[1])}</td></tr>`).join("")+`</tbody></table>`;
+  disegnaSpecTeam(T, now);
   // dettaglio
   const t = T.find(x=>x.id===SELT);
   $("#teamDet").innerHTML = !t ? `<div class="vuoto">Scegli un team per vedere i dettagli</div>` : (()=>{ const c=TST[t.st]; return `
@@ -383,6 +425,11 @@ function disegnaTeam(){
     <div style="font-size:.82rem;color:var(--mu2);margin:.7rem 0">Ingresso: <b>${esc(t.ingresso||"—")}</b>${t.mezzo?" · "+esc(t.mezzo):""}<br>Autonomia acqua/cibo: <b>${esc(t.acqua||"?")} / ${esc(t.cibo||"?")} gg</b>${t.radio?"<br>Radio: <b>"+esc(t.radio)+"</b>":""}${t.ref?"<br>Referente: <b>"+esc(t.ref)+"</b>":""}</div>
     <div>${t.caps.map(x=>`<span class="chip">${x}</span>`).join("")||'<span style="color:var(--mu);font-size:.8rem">Capacità non indicate</span>'}</div>
     <div class="box3" style="margin-top:.5rem"><div>Personale<b>${t.pers}</b></div><div>Cinofili K9<b>${t.k9}</b></div><div>Strutturisti<b>${t.str}</b></div></div>
+    ${(()=>{ const P = persTeam(T).filter(p=>p.team && p.team.id===t.id); if(!P.length) return `<div style="font-size:.75rem;color:var(--mu);margin-top:.6rem">Nessun nome di questa squadra nel manifesto SGO 20.</div>`;
+      const sp = {}; P.forEach(p=>(p.spec||[]).forEach(x=>sp[x]=(sp[x]||0)+1));
+      const diff = t.pers && P.length!==t.pers ? ` · <span style="color:#ffb300">⚠️ nella SGO 12 sono ${t.pers}</span>` : "";
+      return `<div style="font-size:.7rem;color:var(--mu);letter-spacing:.06em;margin-top:.8rem">DAL MANIFESTO SGO 20 · ${P.length} ${P.length===1?"persona":"persone"}${diff}</div>
+        <div class="flt" style="margin-top:.3rem">${Object.keys(sp).sort().map(k=>`<button class="pill ${TSP===k?"on":""}" data-tsp="${esc(k)}">${esc(k)}<span class="cnt">${sp[k]}</span></button>`).join("")||'<span style="color:var(--mu);font-size:.8rem">Nessuna specializzazione in MO.USAR</span>'}</div>`; })()}
     ${t.altre?`<div style="font-size:.8rem;color:var(--mu2);margin-top:.6rem">Altre capacità: ${esc(t.altre)}</div>`:""}
     ${RUOLO==="admin"?`<div class="row solo-op" style="margin-top:.9rem">${t.arrivo?`<button class="btn" data-arr="0">Annulla arrivo</button>`:`<button class="btn g" data-arr="1">✔ Segna ARRIVATO al CRS</button><button class="btn" data-invio="team">📣 Link capo team / promemoria</button>`}</div>`:""}
     ${t.st==="ETA SUPERATO"?`<div style="margin-top:.8rem;padding:.6rem .7rem;border-radius:.5rem;background:rgba(255,179,0,.12);border:1px solid #6b5000;font-size:.82rem">⚠️ L'arrivo previsto è passato e il team non risulta arrivato. ${RUOLO==="admin"?"Manda il <b>promemoria</b> al capo team: dal link conferma o cambia l'orario, oppure dice che è arrivato.":"L'admin può mandare il promemoria al capo team."}</div>`:""}`; })();
@@ -641,7 +688,7 @@ function disegnaPers(){
       <div style="min-width:14rem;font-size:.8rem"><small style="font-size:.68rem;color:var(--mu);letter-spacing:.06em">CONFRONTO ATTIVAZIONE ↔ MANIFESTO SGO 20</small><br>${X.att?`Attivazione <b>${dhm(X.att.inizio)}</b> · <span style="color:#90caf9">${esc(X.att.ambito||"")}</span>${X.att.key==="IN CORSO"?" · in corso":""}`:`<span style="color:var(--mu)">Nessuna attivazione trovata per questo evento</span>`}</div>
       ${strip(risp,"risposte su Telegram","#90caf9")}${strip(disp,"disponibili","#e8edf2")}${strip(haMan?man:"—",haMan?"partiti nel manifesto SGO 20":"manifesto SGO 20 non compilato","#a5d6a7")}${strip(dispNoMan,"disponibili ma non nel manifesto","#ffb300")}${strip(manNoAtt,"partiti senza risposta all'attivazione","#ff8a80")}${strip(nAbb,"nomi Telegram da abbinare","#ffd54f")}</div>
     ${vis ? `<div class="vuoto">Nel visore si vedono solo i numeri, senza nomi.</div>` : `
-    <div class="flt"><small>FILTRA</small><button class="pill ${!PSP?"on":""}" data-psp="">Tutti</button>${Object.keys(specs).sort().map(k=>`<button class="pill ${PSP===k?"on":""}" data-psp="${esc(k)}">${esc(k)} <b>${specs[k]}</b></button>`).join("")}</div>
+    <div class="flt"><small>FILTRA</small><button class="pill ${!PSP?"on":""}" data-psp="">Tutti<span class="cnt">${rows.length}</span></button>${Object.keys(specs).sort().map(k=>`<button class="pill ${PSP===k?"on":""}" data-psp="${esc(k)}">${esc(k)}<span class="cnt">${specs[k]}</span></button>`).join("")}</div>
     ${L2.length?`<div style="overflow-x:auto"><table class="t" style="min-width:60rem"><thead><tr><th scope="col" style="width:18%">Cognome e nome</th><th scope="col" style="width:11%">Comando · sede</th><th scope="col" style="width:6%">Qual.</th><th scope="col" style="width:5%">Turno</th><th scope="col" style="width:14%">Stato</th><th scope="col" style="width:14%">Attivazione</th><th scope="col" style="width:7%">SGO 20</th><th scope="col" style="width:25%">Specializzazioni e patenti</th></tr></thead><tbody>`+
       L2.map(r=>{ const c = PCOL[r.st]; return `<tr><td style="font-weight:700">${esc(r.nome)}${r.tg?`<div style="font-size:.68rem;color:var(--mu);font-weight:400">Telegram: ${esc(r.tg)}</div>`:""}${r.mo===false?`<div style="font-size:.68rem;color:#ffcc80;font-weight:400">non in MO.USAR</div>`:""}</td>
         <td style="color:#cfd8e0">${esc(r.com||"")}${r.sede&&r.sede!==r.com?`<div style="font-size:.7rem;color:var(--mu)">${esc(r.sede)}</div>`:""}</td><td>${esc(r.qual||"")}</td><td style="font-weight:800">${esc(r.T||"—")}</td>
@@ -779,6 +826,7 @@ document.addEventListener("click", e=>{
   if(b.dataset.fset){ FSET=b.dataset.fset; disegnaReport(); }
   if(b.dataset.mom){ PMOM=b.dataset.mom; disegnaPers(); }
   if(b.dataset.pst!==undefined){ PST = PST===b.dataset.pst ? "" : b.dataset.pst; disegnaPers(); }
+  if(b.dataset.tsp!==undefined){ TSP = TSP===b.dataset.tsp ? "" : b.dataset.tsp; disegnaTeam(); if(TSP) setTimeout(()=>{ const e=$("#specT"); if(e && e.getBoundingClientRect().top > innerHeight) e.scrollIntoView({behavior:"smooth",block:"start"}); },50); }
   if(b.dataset.psp!==undefined){ PSP = PSP===b.dataset.psp ? "" : b.dataset.psp; disegnaPers(); }
   if(b.id==="pAbb") finestraAbbina();
   if(b.dataset.invio && RUOLO==="admin") finestraInvio(b.dataset.invio, b.dataset.invio==="team" ? SELT : SELS);
@@ -806,7 +854,7 @@ function demoPers(ora){
     ["MURGIA ELENA","SASSARI","VE","C",["CINOFILO"],"🟢 Partenza Immediata","Elena Murgia",1],["LODDO FRANCO","CAGLIARI","VE","D",["PATENTE 3°"],"","",1],["CARTA ANTONIO","CAGLIARI","CR","",["CO.EM"],"🟢 Partenza Immediata","Antonio Carta",1]];
   return {tRif: ora-95*60e3, att:{key:"IN CORSO", inizio:ora-140*60e3, ambito:"REGIONALE", n:12},
     elenco:[{key:"IN CORSO", inizio:ora-140*60e3, ambito:"REGIONALE", n:12},{key:"Chiuso il: 22/11/2026 20:46:24", inizio:new Date(2026,10,22,11,8).getTime(), ambito:"REGIONALE", n:2}],
-    colonne:{turno:"TURNO"}, p:P.map(x=>({nome:x[0], com:x[1], sede:"CENTRALE", qual:x[2], turno:x[3], spec:x[4], titolo:x[0]==="PIRAS SARA"?"INGEGNERE CIVILE":"", esito:x[5], tg:x[6], man:!!x[7]})),
+    colonne:{turno:"TURNO"}, p:P.map(x=>({sq:"SAR-01 "+({CAGLIARI:"CA",SASSARI:"SS",NUORO:"NU",ORISTANO:"OR"})[x[1]], nome:x[0], com:x[1], sede:"CENTRALE", qual:x[2], turno:x[3], spec:x[4], titolo:x[0]==="PIRAS SARA"?"INGEGNERE CIVILE":"", esito:x[5], tg:x[6], man:!!x[7]})),
     daAbb:[{tg:"Ricky ⛑️", esito:"🟢 Partenza Immediata"}], nomi:["SANNA RICCARDO","SANNA MARIO","SERRA PAOLO"]};
 }
 function demo(){
