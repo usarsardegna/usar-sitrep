@@ -43,6 +43,7 @@ nav{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;padding:.55rem 1.4r
 .tab-b{min-height:2.6rem;padding:0 1.1rem;border-radius:.5rem;border:1px solid var(--ln);background:transparent;color:var(--mu2);font-weight:700;font-size:.95rem}
 .tab-b.on{background:var(--red);border-color:var(--red);color:#fff}
 .nb{min-height:2.6rem;padding:0 .9rem;border-radius:.5rem;border:1px solid var(--ln);background:transparent;color:var(--mu2);font-size:.85rem}
+.nb.on{border-color:#7fb8ff;background:#1d3550;color:var(--tx)}
 .nb:hover,.tab-b:hover{border-color:#7fb8ff}
 select.ev{min-height:2.6rem;max-width:22rem;border-radius:.5rem;border:1px solid var(--ln);background:var(--bg);color:var(--tx);padding:0 .6rem;font-size:.9rem}
 .badge{display:inline-block;padding:.22rem .6rem;border-radius:999px;font-size:.7rem;font-weight:800;letter-spacing:.05em}
@@ -60,6 +61,8 @@ main{flex:1;min-height:0;padding:.8rem 1.4rem .6rem;display:flex;flex-direction:
 .card h2{margin:0;font-size:1.35rem;font-weight:800}
 .card .sub{font-size:.75rem;color:var(--mu);margin:.15rem 0 .6rem}
 .scroll{overflow:auto;min-height:0;flex:1}
+#tteam>.card{overflow-y:auto}#gantt{flex:1 0 auto;min-height:min(12rem,100%)}
+#tteam>.card::-webkit-scrollbar{width:.5rem}#tteam>.card::-webkit-scrollbar-thumb{background:#34414f;border-radius:.3rem}
 .vuoto{padding:2rem 1rem;text-align:center;color:var(--mu);font-size:.9rem}
 /* team */
 .gantt-h{display:grid;grid-template-columns:16rem 1fr;font-size:.7rem;color:var(--mu)}
@@ -108,6 +111,11 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;border:1px solid va
 .flt>small{width:4.5rem;font-size:.7rem;color:var(--mu)}
 .pill{min-height:2.1rem;padding:0 .75rem;border-radius:999px;border:1px solid var(--ln);background:transparent;color:var(--mu2);font-size:.78rem;font-weight:600}
 .pill.on{border-color:#7fb8ff;background:#1d3550;color:var(--tx)}
+.tend{display:flex;align-items:center;gap:.6rem;width:100%;margin:.9rem 0 .4rem;padding:.55rem .8rem;border:1px solid var(--ln);border-radius:.55rem;background:var(--p3);color:var(--tx);text-align:left;cursor:pointer}
+.tend .cond{font-size:1.1rem}.tend small{color:var(--mu2);font-size:.78rem}.tend .fr{transition:transform .15s;color:#7fb8ff}.tend[aria-expanded=true] .fr{transform:rotate(90deg)}
+.tend:hover{border-color:#7fb8ff}
+.scrl{max-height:17rem;overflow:auto;border-radius:.5rem}
+.k .kav{display:block;margin-top:.2rem;font-style:normal;font-size:.72rem;font-weight:700;color:#ffb300;white-space:nowrap}.k .kav.ok{color:#81c784;font-weight:600}
 .pill .cnt{display:inline-flex;align-items:center;justify-content:center;min-width:1.45rem;height:1.45rem;padding:0 .4rem;margin-left:.45rem;border-radius:999px;background:#2e6bd6;color:#fff;font-size:.74rem;font-weight:800;vertical-align:middle}
 .pill.on .cnt{background:#ffb300;color:#1a1300}
 .pill.zero .cnt{background:#3a4552;color:#9aa7b4}
@@ -177,15 +185,15 @@ body.parete .solo-op{display:none!important}
     <div class="tab on" id="tteam">
       <div class="card" style="flex:999 1 40rem">
         <div class="row" style="align-items:center;margin-bottom:.4rem">
-          <h2 class="cond">TEAM IN ARRIVO · Scheda squadra (SGO 12)</h2><div class="sp"></div>
+          <h2 class="cond">TEAM IN ARRIVO · Scheda squadra (SGO 12)</h2><button class="nb" id="specTB2" style="margin-left:.6rem">🎓 Specializzazioni <span class="fr">▸</span></button><div class="sp"></div>
           <div class="legenda" id="legT"></div>
         </div>
         <div class="scroll" id="gantt" style="overflow-x:hidden"></div>
         <div class="legenda" style="margin-top:.5rem"><span><b style="color:#ff5252">|</b> ora attuale</span><span>Barra piena = partiti (dal capo team) · tratteggiata = dalla scheda ricevuta</span><span>✔ orario confermato · 🕐 orario cambiato dal capo team</span></div>
         <h3 class="cond" style="margin:.9rem 0 .4rem;font-size:1.15rem">RISORSE · per pianificare i siti</h3>
         <div id="risorse"></div>
-        <div class="row" style="align-items:center;margin:.9rem 0 .4rem"><h3 class="cond" style="font-size:1.15rem;margin:0">SPECIALIZZAZIONI IN ARRIVO · dal manifesto (SGO 20) e MO.USAR</h3></div>
-        <div id="specT"></div>
+        <button class="tend" id="specTB" aria-expanded="false"><span class="fr">▸</span><span class="cond">SPECIALIZZAZIONI IN ARRIVO</span><small id="specTN">dal manifesto (SGO 20) e MO.USAR</small></button>
+        <div id="specT" hidden></div>
       </div>
       <div class="card" style="flex:1 1 22rem" id="teamDet"></div>
     </div>
@@ -338,7 +346,9 @@ function disegnaKpi(){
   const sul = T.filter(t=>t.arrivo).reduce((a,t)=>a+t.pers,0), tot = T.reduce((a,t)=>a+t.pers,0);
   const ev = Si.reduce((a,s)=>a+s.ev,0), ed = Si.reduce((a,s)=>a+s.ed,0);
   const K = [["Team",T.length,T.filter(t=>t.arrivo).length+" arrivati","#42a5f5"],
-    ["Personale",tot,sul+" sul posto","#42a5f5"],
+    ["Personale",tot,sul+" sul posto","#42a5f5",(()=>{ const nM = S.pers && Array.isArray(S.pers.p) ? S.pers.p.filter(p=>p.man).length : 0; if(!nM || !tot) return "";
+      return nM===tot ? `<em class="kav ok" title="I nomi nel manifesto SGO 20 tornano con il personale dichiarato nelle SGO 12">✔ manifesto completo</em>`
+        : `<em class="kav" title="Personale dichiarato nelle schede squadra SGO 12: ${tot} · nomi nel manifesto SGO 20: ${nM}">⚠️ ${nM} nel manifesto</em>`; })()],
     ["ETA superato",T.filter(t=>t.st==="ETA SUPERATO").length,"da aggiornare","#ffb300"],
     ["Siti",Si.length,ap.length+" aperti"+(ap.filter(s=>!s.pos).length?" · "+ap.filter(s=>!s.pos).length+" no GPS":""),"#9aa7b4"],
     ["Priorità A",ap.filter(s=>s.cat==="A").length,"aperti","#e53935"],
@@ -346,10 +356,10 @@ function disegnaKpi(){
     ["Dispersi",ap.reduce((a,s)=>a+s.disp,0),"presunti","#fb8c00"],
     ["Estratti",ev+ed,ev+" vivi · "+ed+" dec.","#43a047"],
     ["Siti chiusi",Si.length-ap.length,"completati","#43a047"]];
-  $("#kpi").innerHTML = K.map(k=>`<div class="k" style="--c:${k[3]}"><small>${k[0]}</small><b class="cond">${k[1]}</b><span>${esc(k[2])}</span></div>`).join("");
+  $("#kpi").innerHTML = K.map(k=>`<div class="k" style="--c:${k[3]}"><small>${k[0]}</small><b class="cond">${k[1]}</b><span>${esc(k[2])}</span>${k[4]||""}</div>`).join("");
 }
 // persone del manifesto abbinate alla loro squadra (colonna «Modulo» della SGO 20)
-let TSP = "";
+let TSP = "", TSPO = false, TSPD = false;
 const NSQ = x => String(x||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 function persTeam(T){
   const X = S.pers; if(!X || !Array.isArray(X.p)) return [];
@@ -361,8 +371,12 @@ function persTeam(T){
     return Object.assign({}, p, {team: t||null}); });
 }
 function disegnaSpecTeam(T, now){
-  const box = $("#specT"); if(!box) return;
+  const box = $("#specT"), tb = $("#specTB"); if(!box) return;
   const P = persTeam(T), vis = RUOLO==="visore";
+  const nSp = new Set(P.flatMap(p=>p.spec||[])).size;
+  $("#specTN").textContent = P.length ? `${P.length} persone nel manifesto · ${nSp} specializzazioni e patenti${TSP?" · filtro: "+TSP:""} · tocca per ${TSPO?"chiudere":"aprire"}` : "manifesto SGO 20 non compilato";
+  tb.setAttribute("aria-expanded", TSPO); box.hidden = !TSPO; const t2 = $("#specTB2"); if(t2){ t2.classList.toggle("on", TSPO); t2.querySelector(".fr").textContent = TSPO ? "▾" : "▸"; }
+  if(!TSPO) return;
   if(!S.pers || S.pers.errore){ box.innerHTML = `<div class="vuoto">Personale non disponibile (controlla ELENCO_ID nel motore).</div>`; return; }
   if(!P.length){ box.innerHTML = `<div class="vuoto">Nessun manifesto del personale (SGO 20) per questo evento: le specializzazioni compaiono quando viene compilato.</div>`; return; }
   const fase = t => !t ? "olt" : t.arrivo ? "sul" : (t.eta && t.eta-now<=2*3600e3) ? "e2" : "olt";
@@ -371,15 +385,15 @@ function disegnaSpecTeam(T, now){
   const senza = P.filter(p=>!p.team).length;
   let h = `<div class="flt"><small>FILTRA</small><button class="pill ${!TSP?"on":""}" data-tsp="">Tutte<span class="cnt">${P.length}</span></button>${K.map(k=>`<button class="pill ${TSP===k?"on":""}" data-tsp="${esc(k)}">${esc(k)}<span class="cnt">${specs[k].tot}</span></button>`).join("")}</div>`;
   if(!TSP){
-    h += K.length ? `<table class="t"><thead><tr><th scope="col" style="width:40%">Specializzazione / patente</th><th class="c" scope="col">Sul posto</th><th class="c" scope="col">Entro 2 h</th><th class="c" scope="col">Oltre / senza ETA</th><th class="c" scope="col">Totale</th></tr></thead><tbody>`+
-      K.map(k=>{ const o = specs[k]; return `<tr><th scope="row" style="font-weight:500">${esc(k)}</th><td class="c" style="color:#81c784;font-weight:700">${o.sul}</td><td class="c">${o.e2}</td><td class="c">${o.olt}</td><td class="c" style="font-weight:800">${o.tot}</td></tr>`; }).join("")+`</tbody></table>` : `<div class="vuoto">Nessuna specializzazione registrata in MO.USAR per chi è nel manifesto.</div>`;
+    h += K.length ? `<div class="scrl"><table class="t"><thead><tr><th scope="col" style="width:40%">Specializzazione / patente</th><th class="c" scope="col">Sul posto</th><th class="c" scope="col">Entro 2 h</th><th class="c" scope="col">Oltre / senza ETA</th><th class="c" scope="col">Totale</th></tr></thead><tbody>`+
+      K.map(k=>{ const o = specs[k]; return `<tr><th scope="row" style="font-weight:500">${esc(k)}</th><td class="c" style="color:#81c784;font-weight:700">${o.sul}</td><td class="c">${o.e2}</td><td class="c">${o.olt}</td><td class="c" style="font-weight:800">${o.tot}</td></tr>`; }).join("")+`</tbody></table></div>` : `<div class="vuoto">Nessuna specializzazione registrata in MO.USAR per chi è nel manifesto.</div>`;
   } else {
     const L = P.filter(p=>(p.spec||[]).includes(TSP)).sort((a,b)=>({sul:0,e2:1,olt:2})[fase(a.team)]-({sul:0,e2:1,olt:2})[fase(b.team)]);
     h += vis ? `<div class="vuoto">${L.length} con ${esc(TSP)} · nel visore non si mostrano i nomi.</div>` :
-      `<table class="t"><thead><tr><th scope="col" style="width:30%">Cognome e nome</th><th scope="col" style="width:14%">Squadra</th><th scope="col" style="width:22%">Stato squadra</th><th scope="col">Comando · qualifica</th></tr></thead><tbody>`+
+      `<div class="scrl"><table class="t"><thead><tr><th scope="col" style="width:30%">Cognome e nome</th><th scope="col" style="width:14%">Squadra</th><th scope="col" style="width:22%">Stato squadra</th><th scope="col">Comando · qualifica</th></tr></thead><tbody>`+
       L.map(p=>{ const t = p.team, c = t ? TST[t.st] : null; return `<tr><td style="font-weight:700">${esc(p.nome||"")}</td><td>${t?`<button class="nb" data-team="${esc(t.id)}" style="min-height:1.8rem;padding:0 .5rem">${esc(t.id)}</button>`:`<span style="color:#ffcc80">${esc(p.sq||"non indicata")}</span>`}</td>
         <td>${t?`<span class="badge" style="background:${c[0]};color:${c[1]}">${t.st}</span> <span style="font-size:.75rem;color:var(--mu2)">${t.arrivo?"dal "+ora2(t.arrivo):t.eta?"ETA "+ora2(t.eta):""}</span>`:`<span style="font-size:.75rem;color:var(--mu)">squadra non trovata tra le SGO 12</span>`}</td>
-        <td style="color:#cfd8e0">${esc(p.com||"")}${p.qual?" · "+esc(p.qual):""}</td></tr>`; }).join("")+`</tbody></table>`;
+        <td style="color:#cfd8e0">${esc(p.com||"")}${p.qual?" · "+esc(p.qual):""}</td></tr>`; }).join("")+`</tbody></table></div>`;
   }
   h += `<div class="legenda" style="margin-top:.4rem"><span>Squadra dalla colonna «Modulo» del manifesto SGO 20 · specializzazioni e patenti dal foglio madre MO.USAR</span>${senza?`<span style="color:#ffcc80">${senza} persone con squadra non trovata tra le schede SGO 12: contate in «Oltre / senza ETA»</span>`:""}</div>`;
   box.innerHTML = h;
@@ -428,8 +442,8 @@ function disegnaTeam(){
     ${(()=>{ const P = persTeam(T).filter(p=>p.team && p.team.id===t.id); if(!P.length) return `<div style="font-size:.75rem;color:var(--mu);margin-top:.6rem">Nessun nome di questa squadra nel manifesto SGO 20.</div>`;
       const sp = {}; P.forEach(p=>(p.spec||[]).forEach(x=>sp[x]=(sp[x]||0)+1));
       const diff = t.pers && P.length!==t.pers ? ` · <span style="color:#ffb300">⚠️ nella SGO 12 sono ${t.pers}</span>` : "";
-      return `<div style="font-size:.7rem;color:var(--mu);letter-spacing:.06em;margin-top:.8rem">DAL MANIFESTO SGO 20 · ${P.length} ${P.length===1?"persona":"persone"}${diff}</div>
-        <div class="flt" style="margin-top:.3rem">${Object.keys(sp).sort().map(k=>`<button class="pill ${TSP===k?"on":""}" data-tsp="${esc(k)}">${esc(k)}<span class="cnt">${sp[k]}</span></button>`).join("")||'<span style="color:var(--mu);font-size:.8rem">Nessuna specializzazione in MO.USAR</span>'}</div>`; })()}
+      return `<button class="tend" id="specDB" aria-expanded="${TSPD}" style="margin:.8rem 0 .3rem;padding:.45rem .6rem"><span class="fr">▸</span><span style="font-size:.78rem;font-weight:700">DAL MANIFESTO SGO 20 · ${P.length} ${P.length===1?"persona":"persone"}${diff}</span></button>
+        <div class="flt scrl" style="margin-top:.3rem;max-height:12rem" ${TSPD?"":"hidden"}>${Object.keys(sp).sort().map(k=>`<button class="pill ${TSP===k?"on":""}" data-tsp="${esc(k)}">${esc(k)}<span class="cnt">${sp[k]}</span></button>`).join("")||'<span style="color:var(--mu);font-size:.8rem">Nessuna specializzazione in MO.USAR</span>'}</div>`; })()}
     ${t.altre?`<div style="font-size:.8rem;color:var(--mu2);margin-top:.6rem">Altre capacità: ${esc(t.altre)}</div>`:""}
     ${RUOLO==="admin"?`<div class="row solo-op" style="margin-top:.9rem">${t.arrivo?`<button class="btn" data-arr="0">Annulla arrivo</button>`:`<button class="btn g" data-arr="1">✔ Segna ARRIVATO al CRS</button><button class="btn" data-invio="team">📣 Link capo team / promemoria</button>`}</div>`:""}
     ${t.st==="ETA SUPERATO"?`<div style="margin-top:.8rem;padding:.6rem .7rem;border-radius:.5rem;background:rgba(255,179,0,.12);border:1px solid #6b5000;font-size:.82rem">⚠️ L'arrivo previsto è passato e il team non risulta arrivato. ${RUOLO==="admin"?"Manda il <b>promemoria</b> al capo team: dal link conferma o cambia l'orario, oppure dice che è arrivato.":"L'admin può mandare il promemoria al capo team."}</div>`:""}`; })();
@@ -826,7 +840,10 @@ document.addEventListener("click", e=>{
   if(b.dataset.fset){ FSET=b.dataset.fset; disegnaReport(); }
   if(b.dataset.mom){ PMOM=b.dataset.mom; disegnaPers(); }
   if(b.dataset.pst!==undefined){ PST = PST===b.dataset.pst ? "" : b.dataset.pst; disegnaPers(); }
-  if(b.dataset.tsp!==undefined){ TSP = TSP===b.dataset.tsp ? "" : b.dataset.tsp; disegnaTeam(); if(TSP) setTimeout(()=>{ const e=$("#specT"); if(e && e.getBoundingClientRect().top > innerHeight) e.scrollIntoView({behavior:"smooth",block:"start"}); },50); }
+  if(b.id==="specTB2"){ TSPO = !TSPO; disegnaTeam(); const e=$(TSPO?"#specTB":"#gantt"); if(e) setTimeout(()=>e.scrollIntoView({behavior:"smooth",block:"start"}),40); }
+  if(b.id==="specTB"){ TSPO = !TSPO; disegnaTeam(); if(TSPO) setTimeout(()=>b.scrollIntoView({behavior:"smooth",block:"start"}),40); }
+  if(b.id==="specDB"){ TSPD = !TSPD; disegnaTeam(); }
+  if(b.dataset.tsp!==undefined){ TSP = TSP===b.dataset.tsp ? "" : b.dataset.tsp; TSPO = true; disegnaTeam(); setTimeout(()=>{ const e=$("#specTB"); if(e) e.scrollIntoView({behavior:"smooth",block:"start"}); },50); }
   if(b.dataset.psp!==undefined){ PSP = PSP===b.dataset.psp ? "" : b.dataset.psp; disegnaPers(); }
   if(b.id==="pAbb") finestraAbbina();
   if(b.dataset.invio && RUOLO==="admin") finestraInvio(b.dataset.invio, b.dataset.invio==="team" ? SELT : SELS);
