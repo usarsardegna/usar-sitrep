@@ -156,6 +156,7 @@ body.parete .solo-op{display:none!important}
     <button class="tab-b on" data-t="team">1 · GESTIONE TEAM</button>
     <button class="tab-b" data-t="siti">2 · SITI E VITTIME</button>
     <button class="tab-b" data-t="rep">3 · REPORT SITI</button>
+    <button class="tab-b" data-t="pers">4 · PERSONALE E TURNI</button>
     <div class="sp"></div>
     <select class="ev solo-op" id="evSel" aria-label="Evento"></select>
     <span class="badge" id="ruoloB"></span>
@@ -209,6 +210,16 @@ body.parete .solo-op{display:none!important}
         <div class="scroll" id="repTab"></div>
       </div>
     </div>
+    <div class="tab" id="tpers">
+      <div class="card" style="flex:1 1 100%">
+        <div class="row" style="align-items:center;margin-bottom:.6rem">
+          <h2 class="cond">PERSONALE, TURNI E ATTIVAZIONE</h2><div class="sp"></div>
+          <div class="row solo-op" id="pAdm"></div>
+          <button class="pill" id="pMomP" data-mom="part">Alla partenza</button><button class="pill" id="pMomO" data-mom="ora">Adesso</button>
+        </div>
+        <div class="scroll" id="pCorpo"></div>
+      </div>
+    </div>
   </main>
   <footer><span>Iniziativa non ufficiale: non sostituisce la documentazione ufficiale CNVVF · <span id="verF"></span></span><span>Ideata e realizzata da Alessio Corvino</span></footer>
 </div>
@@ -221,7 +232,7 @@ body.parete .solo-op{display:none!important}
    CONFIG.API_URL → motore Apps Script "USAR-SITREP – MOTORE"
    Senza API_URL (o con ?demo nell'indirizzo) mostra dati di esempio.
    ===================================================================== */
-const VERSIONE = "2.0", REVISIONE = "21/12/2026";
+const VERSIONE = "2.1", REVISIONE = "23/12/2026";
 const CONFIG = { API_URL:"https://script.google.com/macros/s/AKfycbz71lFPLRZFelJ5A7ODc9TL76IUJFgTdw7J5MqYdP0Pn49jD9in5df-xJhp8UTY9h7Z/exec" , SGO_URL:"https://usarsardegna.github.io/sgo-usar/" };
 const DEMO = !CONFIG.API_URL || /[?&]demo/.test(location.search);
 const $ = (s,r=document)=>r.querySelector(s), $$ = (s,r=document)=>[...r.querySelectorAll(s)];
@@ -315,7 +326,7 @@ function disegna(){
   $("#evTit").innerHTML = ev ? esc("Evento: "+ev.nome+(ev.luogo?" · "+ev.luogo:""))+(ev.tipo==="Esercitazione"?' <span class="badge" style="background:#3a2c08;color:#ffd54f">ESERCITAZIONE</span>':"")+(ev.stato==="chiuso"?' <span class="badge" style="background:#263238;color:#b0bec5">CHIUSO</span>':"") : "Nessun evento aperto in SGO USAR";
   const ap = S.eventi.filter(e=>e.stato!=="chiuso"), opt = e=>`<option value="${esc(e.id)}" ${e.id===S.ev&&SCELTO?"selected":""}>${esc(e.nome)}${e.stato==="chiuso"&&e.inizio?" · "+esc(String(e.inizio).slice(0,10).split("-").reverse().join("/")):""}</option>`;
   $("#evSel").innerHTML = `<option value="" ${!SCELTO?"selected":""}>● Evento in corso (automatico)</option>`+(ap.length>1?`<optgroup label="Altri eventi aperti">${ap.map(opt).join("")}</optgroup>`:"")+(ch.length?`<optgroup label="Archivio (eventi chiusi)">${ch.map(opt).join("")}</optgroup>`:"");
-  disegnaKpi(); disegnaTeam(); disegnaSiti(); disegnaReport(); meteo();
+  disegnaKpi(); disegnaTeam(); disegnaSiti(); disegnaReport(); disegnaPers(); meteo();
 }
 function disegnaKpi(){
   const T=Q.team, Si=Q.siti, ap=Si.filter(s=>s.stato!=="CHIUSO");
@@ -501,7 +512,7 @@ async function aggiorna(){
   try{
     const r = await api("stato",{ev:SCELTO});
     if(!r.ok){ if(r.scaduto){ esci(true); return; } throw new Error(r.errore); }
-    if(r.ev!==S.ev){ SELT=SELS=null; FIT=""; } S = {eventi:r.eventi, ev:r.ev, docs:r.docs, imp:r.imp||{}, visore:r.visore||"", dest:r.dest||[]};
+    if(r.ev!==S.ev){ SELT=SELS=null; FIT=""; } S = {eventi:r.eventi, ev:r.ev, docs:r.docs, imp:r.imp||{}, visore:r.visore||"", dest:r.dest||[], pers:r.pers||null};
     RUOLO = r.ruolo; ERR = 0; ULTIMO = Date.now(); rete(true, "LIVE · agg. "+new Date().toLocaleTimeString("it-IT")); ruolo(); disegna();
   }catch(e){ ERR++; rete(false, "non collegato"); }
 }
@@ -579,6 +590,80 @@ function info(){ finestra(`<h2 class="cond">USAR-SITREP</h2><p><b>SITuation REPo
   <p style="font-size:.85rem">Team dalla scheda squadra (SGO 12) · siti dal triage (14), assegnazione (13), rapporto sito (15) · vittime dall'estricazione (16) · report di tutti i moduli. I dati personali (nomi, telefoni, foto) non vengono mostrati.</p>
   <p style="font-size:.85rem">Versione ${VERSIONE} · ${REVISIONE}<br>Ideata e realizzata da <b>VE Alessio Corvino – Comando VVF Cagliari</b><br>Iniziativa non ufficiale: non sostituisce la documentazione ufficiale CNVVF.</p>
   <div class="row" style="justify-content:flex-end"><button class="btn r" data-chiudi>Chiudi</button></div>`); }
+
+/* ---------------- personale e turni (calendario perpetuo 12/24-12/48 con salti) ---------------- */
+// Riferimento verificato sul calendario 2027: 01/01/2027 diurno C1 · notturno B1. Ciclo 4 giorni per sezione, salti 1-8 (32 giorni).
+const SEZ = ["C","D","A","B"], md = (a,b)=>((a%b)+b)%b;
+const gIdx = t => { const x = new Date(t); return Math.round((new Date(x.getFullYear(),x.getMonth(),x.getDate()) - new Date(2027,0,1)) / 864e5); };
+const diu = d => SEZ[md(d,4)], sal = d => md(Math.floor((d+2)/4),8)+1;
+function turnoA(sez, t){ const d = gIdx(t), h = new Date(t).getHours();
+  if(h>=8 && h<20) return diu(d)===sez ? "DIURNO" : diu(d-2)===sez ? "SMONTANTE" : "LIBERO";
+  if(h>=20) return diu(d-1)===sez ? "NOTTURNO" : "LIBERO";
+  return diu(d-2)===sez ? "NOTTURNO" : "LIBERO"; }
+function calendarioA(t){ const d = gIdx(t), h = new Date(t).getHours();
+  const not = h<8 ? d-2 : d-1;
+  return {diu: diu(d)+sal(d), not: diu(not)+sal(not), smo: h>=8&&h<20 ? diu(d-2)+sal(d-2) : "—", salto:`In salto: gruppo ${sal(d)} della sezione ${diu(d)} (diurno) · gruppo ${sal(not)} della sezione ${diu(not)} (notturno)`}; }
+let PMOM = "part", PST = "", PSP = "";
+const PCOL = {DIURNO:["#1f4224","#a5d6a7","ordinario"], NOTTURNO:["#1d3550","#90caf9","ordinario"], SMONTANTE:["#4a3410","#ffcc80","straordinario · smontante"], LIBERO:["#4a1f1f","#ff8a80","straordinario"], G:["#2b3440","#cfd8e0","giornaliero"], ND:["#2b3440","#9aa7b4","turno non indicato"]};
+const disponibile = e => !!e && !/NON |NON$|🔴|ASSENTE|NO\b/i.test(e);
+function disegnaPers(){
+  const X = S.pers, C = $("#pCorpo"); if(!C) return;
+  $("#pMomP").classList.toggle("on", PMOM==="part"); $("#pMomO").classList.toggle("on", PMOM==="ora");
+  if(!X){ C.innerHTML = `<div class="vuoto">Personale non disponibile: controlla nel motore ELENCO_ID (foglio madre) e, per il confronto, ATTIVAZIONI_ID.</div>`; $("#pAdm").innerHTML=""; return; }
+  if(X.errore){ C.innerHTML = `<div class="vuoto">⚠️ ${esc(X.errore)}</div>`; return; }
+  const t = PMOM==="part" && X.tRif ? X.tRif : Date.now(), cal = calendarioA(t), vis = RUOLO==="visore";
+  const rows = (X.p||[]).map(p=>{ const T = String(p.turno||"").trim().toUpperCase().charAt(0);
+    const st = /[ABCD]/.test(T) ? turnoA(T,t) : T==="G" ? "G" : "ND";
+    const g = st==="DIURNO"||st==="NOTTURNO" ? "ORD" : st==="SMONTANTE" ? "SMO" : st==="LIBERO" ? "STR" : "ALT";
+    return Object.assign({}, p, {T, st, g, att: p.esito || (p.att?"risposta":"")}); });
+  const conta = g => rows.filter(r=>r.g===g).length;
+  const box = (k,l,n,sub,col)=>`<button class="k" data-pst="${k}" style="--c:${col};text-align:left;${PST===k?"border-color:#7fb8ff;":""}"><small>${l}</small><b class="cond" style="color:${col}">${n}</b><span>${sub}</span></button>`;
+  const man = rows.filter(r=>r.man).length, risp = X.att ? X.att.n : 0, disp = rows.filter(r=>disponibile(r.esito)).length + (Array.isArray(X.daAbb)?X.daAbb.filter(x=>disponibile(x.esito)).length:0);
+  const nAbb = Array.isArray(X.daAbb) ? X.daAbb.length : (X.daAbb||0);
+  // se manca una delle due fonti il confronto non ha senso: si mostra «—» invece di numeri fuorvianti
+  const haMan = man>0, haAtt = !!X.att;
+  const dispNoMan = haMan && haAtt ? rows.filter(r=>disponibile(r.esito) && !r.man).length : "—", manNoAtt = haMan && haAtt ? rows.filter(r=>r.man && !r.att).length : "—";
+  const strip = (n,l,col)=>`<div style="display:flex;align-items:center;gap:.5rem;background:var(--p3);border-radius:.5rem;padding:.35rem .7rem"><b class="cond" style="font-size:1.6rem;color:${col}">${n}</b><span style="font-size:.78rem;color:#cfd8e0;max-width:11rem">${l}</span></div>`;
+  // filtri specializzazioni
+  const specs = {}; rows.forEach(r=>(r.spec||[]).forEach(x=>specs[x]=(specs[x]||0)+1));
+  const L2 = rows.filter(r=>(!PST||r.g===PST) && (!PSP||(r.spec||[]).includes(PSP)));
+  // admin: scelta attivazione e abbinamenti
+  $("#pAdm").innerHTML = RUOLO==="admin" ? `<select class="ev" id="pAtt" aria-label="Attivazione da confrontare"><option value="">Attivazione: automatica</option>${(X.elenco||[]).map(a=>`<option value="${esc(a.key)}" ${S.imp.attivazione===a.key?"selected":""}>${dhm(a.inizio)} · ${esc(a.ambito||"?")} · ${a.n} risposte${a.key==="IN CORSO"?" · in corso":""}</option>`).join("")}</select>
+    <button class="nb" id="pAbb" ${nAbb?"":"disabled"} style="${nAbb?"border-color:#ffb300;color:#ffd54f":""}">🔗 Da abbinare (${nAbb})</button>` : "";
+  const sel = $("#pAtt"); if(sel) sel.onchange = ()=>salvaImp({attivazione:sel.value}).then(ok=>{ if(ok){ toast("Attivazione scelta"); aggiorna(); } });
+  C.innerHTML = `<div class="row" style="align-items:stretch;gap:.7rem;margin-bottom:.7rem">
+      <div class="card" style="flex:1 1 22rem;background:var(--p3)"><small style="font-size:.7rem;color:var(--mu);letter-spacing:.06em">${PMOM==="part"?"ALLA PARTENZA":"ADESSO"} · ${new Date(t).toLocaleString("it-IT",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})}</small>
+        <div class="box3" style="margin-top:.4rem"><div>Diurno 08–20<b style="color:#ffd54f">${cal.diu}</b></div><div>Notturno 20–08<b style="color:#90caf9">${cal.not}</b></div><div>Smontante<b style="color:#ffb74d">${cal.smo}</b></div></div>
+        <div style="font-size:.75rem;color:#ce93d8;margin-top:.4rem">${cal.salto}</div></div>
+      <div style="flex:2 1 30rem;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.5rem">
+        ${box("","Personale",rows.length,"manifesto + attivazione","#e8edf2")}${box("ORD","In turno",conta("ORD"),"ordinario","#a5d6a7")}${box("SMO","Smontanti",conta("SMO"),"straordinario","#ffcc80")}${box("STR","Liberi",conta("STR"),"straordinario","#ff8a80")}${box("ALT","G / non indicato",conta("ALT"),"da verificare","#cfd8e0")}</div></div>
+    <div class="row" style="align-items:center;gap:.5rem;margin-bottom:.7rem">
+      <div style="min-width:14rem;font-size:.8rem"><small style="font-size:.68rem;color:var(--mu);letter-spacing:.06em">CONFRONTO ATTIVAZIONE ↔ MANIFESTO SGO 20</small><br>${X.att?`Attivazione <b>${dhm(X.att.inizio)}</b> · <span style="color:#90caf9">${esc(X.att.ambito||"")}</span>${X.att.key==="IN CORSO"?" · in corso":""}`:`<span style="color:var(--mu)">Nessuna attivazione trovata per questo evento</span>`}</div>
+      ${strip(risp,"risposte su Telegram","#90caf9")}${strip(disp,"disponibili","#e8edf2")}${strip(haMan?man:"—",haMan?"partiti nel manifesto SGO 20":"manifesto SGO 20 non compilato","#a5d6a7")}${strip(dispNoMan,"disponibili ma non nel manifesto","#ffb300")}${strip(manNoAtt,"partiti senza risposta all'attivazione","#ff8a80")}${strip(nAbb,"nomi Telegram da abbinare","#ffd54f")}</div>
+    ${vis ? `<div class="vuoto">Nel visore si vedono solo i numeri, senza nomi.</div>` : `
+    <div class="flt"><small>FILTRA</small><button class="pill ${!PSP?"on":""}" data-psp="">Tutti</button>${Object.keys(specs).sort().map(k=>`<button class="pill ${PSP===k?"on":""}" data-psp="${esc(k)}">${esc(k)} <b>${specs[k]}</b></button>`).join("")}</div>
+    ${L2.length?`<div style="overflow-x:auto"><table class="t" style="min-width:60rem"><thead><tr><th scope="col" style="width:18%">Cognome e nome</th><th scope="col" style="width:11%">Comando · sede</th><th scope="col" style="width:6%">Qual.</th><th scope="col" style="width:5%">Turno</th><th scope="col" style="width:14%">Stato</th><th scope="col" style="width:14%">Attivazione</th><th scope="col" style="width:7%">SGO 20</th><th scope="col" style="width:25%">Specializzazioni e patenti</th></tr></thead><tbody>`+
+      L2.map(r=>{ const c = PCOL[r.st]; return `<tr><td style="font-weight:700">${esc(r.nome)}${r.tg?`<div style="font-size:.68rem;color:var(--mu);font-weight:400">Telegram: ${esc(r.tg)}</div>`:""}${r.mo===false?`<div style="font-size:.68rem;color:#ffcc80;font-weight:400">non in MO.USAR</div>`:""}</td>
+        <td style="color:#cfd8e0">${esc(r.com||"")}${r.sede&&r.sede!==r.com?`<div style="font-size:.7rem;color:var(--mu)">${esc(r.sede)}</div>`:""}</td><td>${esc(r.qual||"")}</td><td style="font-weight:800">${esc(r.T||"—")}</td>
+        <td><span class="mod" style="background:${c[0]};color:${c[1]}">${r.st==="G"?"GIORNALIERO":r.st==="ND"?"NON INDICATO":r.st}</span><div style="font-size:.68rem;color:var(--mu);margin-top:.15rem">${c[2]}</div></td>
+        <td style="color:${!r.esito?(haAtt?"#ff8a80":"#9aa7b4"):disponibile(r.esito)?"#a5d6a7":"#ffcc80"}">${esc(r.esito||(haAtt?"— nessuna risposta":"— nessuna attivazione"))}</td>
+        <td style="font-weight:700;color:${r.man?"#a5d6a7":haMan?"#ff8a80":"#9aa7b4"}">${r.man?"✔ partito":haMan?"✖ manca":"— no SGO 20"}</td>
+        <td>${(r.spec||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join("")}${r.titolo?`<div style="font-size:.68rem;color:var(--mu)">${esc(r.titolo)}</div>`:""}</td></tr>`; }).join("")+`</tbody></table></div>`
+      : `<div class="vuoto">${rows.length?"Nessuno con questi filtri.":"Nessun manifesto (SGO 20) e nessuna attivazione per questo evento."}</div>`}
+    <div class="legenda" style="margin-top:.5rem"><span>Turno dalla colonna «${esc((X.colonne||{}).turno||"TURNO")}» di MO.USAR · calendario 12/24–12/48 con salti</span><span>Il salto della singola persona non è in MO.USAR: chi è «in turno» potrebbe essere di salto</span></div>`}`;
+}
+function finestraAbbina(){
+  const X = S.pers||{}, L = Array.isArray(X.daAbb) ? X.daAbb : [], nomi = X.nomi||[];
+  const o = finestra(`<h2 class="cond">🔗 Nomi Telegram da abbinare</h2><p>Scegli la persona di MO.USAR per ogni nome Telegram. L'abbinamento resta salvato: alla prossima attivazione si riconosce da solo.</p>
+    <datalist id="pNomi">${nomi.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
+    ${L.map((x,i)=>`<div class="fld" style="background:var(--p3);border-radius:.5rem;padding:.5rem .6rem"><label>Telegram: <b style="color:var(--tx)">${esc(x.tg)}</b> · ${esc(x.esito||"")}</label>
+      <div class="row"><input class="in" list="pNomi" id="pA${i}" placeholder="Scrivi il cognome e scegli" style="flex:1;text-transform:uppercase"><button class="btn g" data-pab="${i}">Abbina</button></div></div>`).join("") || `<div class="vuoto">Nessun nome da abbinare.</div>`}
+    <div class="row" style="justify-content:flex-end"><button class="btn r" data-chiudi>Chiudi</button></div>`);
+  $$("[data-pab]",o).forEach(b=>b.onclick=async()=>{ const i=+b.dataset.pab, v=$("#pA"+i,o).value.trim().toUpperCase();
+    if(!nomi.includes(v)) return toast("Scegli un nome dall'elenco");
+    if(DEMO){ toast("In demo non si salva"); return; }
+    b.disabled = true; try{ const r = await api("abbina",{tg:L[i].tg, persona:v}); if(!r.ok) throw new Error(r.errore); b.textContent="✔ fatto"; toast("Abbinato"); aggiorna(); }catch(e){ b.disabled=false; toast("⚠️ "+e.message); } });
+}
 
 /* ---------------- invio link / promemoria (solo admin) ---------------- */
 async function finestraInvio(tipo, id){
@@ -681,8 +766,8 @@ async function miniPagina(azione){
 /* ---------------- modalità parete ---------------- */
 let PARETE = null;
 function parete(on){ clearInterval(PARETE); PARETE=null; $("#bParete").textContent = on ? "■ Ferma parete" : "▶ Parete";
-  if(on){ const ord=["team","siti","rep"]; PARETE=setInterval(()=>vaiTab(ord[(ord.indexOf(TAB)+1)%3]), 45000); } }
-function vaiTab(t){ TAB=t; $$(".tab-b").forEach(b=>b.classList.toggle("on",b.dataset.t===t)); $$(".tab").forEach(x=>x.classList.toggle("on",x.id==="t"+t)); if(t==="siti") setTimeout(disegnaSiti,30); }
+  if(on){ const ord=["team","siti","rep","pers"]; PARETE=setInterval(()=>vaiTab(ord[(ord.indexOf(TAB)+1)%ord.length]), 45000); } }
+function vaiTab(t){ TAB=t; $$(".tab-b").forEach(b=>b.classList.toggle("on",b.dataset.t===t)); $$(".tab").forEach(x=>x.classList.toggle("on",x.id==="t"+t)); if(t==="siti") setTimeout(disegnaSiti,30); if(t==="pers") disegnaPers(); }
 
 /* ---------------- eventi della pagina ---------------- */
 document.addEventListener("click", e=>{
@@ -692,6 +777,10 @@ document.addEventListener("click", e=>{
   if(b.dataset.sito){ SELS=b.dataset.sito; disegnaSiti(); const s=Q.siti.find(x=>x.id===SELS); if(MAP && s && s.pos) MAP.panTo(s.pos); }
   if(b.dataset.fmod){ FMOD=b.dataset.fmod; disegnaReport(); }
   if(b.dataset.fset){ FSET=b.dataset.fset; disegnaReport(); }
+  if(b.dataset.mom){ PMOM=b.dataset.mom; disegnaPers(); }
+  if(b.dataset.pst!==undefined){ PST = PST===b.dataset.pst ? "" : b.dataset.pst; disegnaPers(); }
+  if(b.dataset.psp!==undefined){ PSP = PSP===b.dataset.psp ? "" : b.dataset.psp; disegnaPers(); }
+  if(b.id==="pAbb") finestraAbbina();
   if(b.dataset.invio && RUOLO==="admin") finestraInvio(b.dataset.invio, b.dataset.invio==="team" ? SELT : SELS);
   if(b.dataset.arr!==undefined && RUOLO==="admin"){ salvaImp({arrivi:{[SELT]: b.dataset.arr==="1" ? Date.now() : 0}}).then(ok=>ok&&toast(b.dataset.arr==="1"?"Arrivo segnato":"Arrivo annullato")); }
 });
@@ -709,6 +798,17 @@ if(LK){ miniPagina(); }
 else { if(RUOLO==="visore" || /[?&]parete/.test(location.search)){ parete(true); } ruolo(); aggiorna(); }
 
 /* ---------------- dati di esempio ---------------- */
+function demoPers(ora){
+  const P = [["BIANCHI LUCA","CAGLIARI","CS","C",["SAF AVANZATO","PATENTE 3°"],"🟢 Partenza Immediata","Luca B.",1],["SERRA PAOLO","CAGLIARI","VE","A",["CINOFILO"],"🟢 Partenza Immediata","Paolo Serra 🚒",1],
+    ["PORCU MARIA","SASSARI","VP","B",["NBCR LIV 2","TAS 1"],"🟢 Partenza Immediata","Maria Porcu",1],["MELIS ANDREA","CAGLIARI","VE","C",["PATENTE 3°","ABILITAZIONE AUTOGRÙ"],"🟡 Partenza differita","Andrea",1],
+    ["FADDA GIOVANNI","NUORO","CR","D",["SAF BASICO"],"🟢 Partenza Immediata","Gianni F.",1],["PIRAS SARA","CAGLIARI","DV","G",[],"🟢 Partenza Immediata","Sara Piras",1],
+    ["CONTU MARCO","ORISTANO","VP","A",["GOS","PATENTE 2°"],"🟢 Partenza Immediata","Marco Contu",0],["DEIANA LUIGI","CAGLIARI","CS","B",["NBCR LIV 3","SA"],"🔴 Non disponibile","Luigi D.",0],
+    ["MURGIA ELENA","SASSARI","VE","C",["CINOFILO"],"🟢 Partenza Immediata","Elena Murgia",1],["LODDO FRANCO","CAGLIARI","VE","D",["PATENTE 3°"],"","",1],["CARTA ANTONIO","CAGLIARI","CR","",["CO.EM"],"🟢 Partenza Immediata","Antonio Carta",1]];
+  return {tRif: ora-95*60e3, att:{key:"IN CORSO", inizio:ora-140*60e3, ambito:"REGIONALE", n:12},
+    elenco:[{key:"IN CORSO", inizio:ora-140*60e3, ambito:"REGIONALE", n:12},{key:"Chiuso il: 22/11/2026 20:46:24", inizio:new Date(2026,10,22,11,8).getTime(), ambito:"REGIONALE", n:2}],
+    colonne:{turno:"TURNO"}, p:P.map(x=>({nome:x[0], com:x[1], sede:"CENTRALE", qual:x[2], turno:x[3], spec:x[4], titolo:x[0]==="PIRAS SARA"?"INGEGNERE CIVILE":"", esito:x[5], tg:x[6], man:!!x[7]})),
+    daAbb:[{tg:"Ricky ⛑️", esito:"🟢 Partenza Immediata"}], nomi:["SANNA RICCARDO","SANNA MARIO","SERRA PAOLO"]};
+}
 function demo(){
   const oggi = new Date(), t = (h,m)=>{ const d=new Date(oggi); d.setHours(h,m,0,0); return d; }, ora = Date.now();
   const rel = min => new Date(ora+min*60e3), ymd = d => d.toISOString().slice(0,10), hh = d => d.toTimeString().slice(0,5);
@@ -735,6 +835,7 @@ function demo(){
   doc("16",{E1:"C-2",V1:"1",V9:"Viva",V10:"Lievi",V11:"Ambulanza",cnome:"CS BIANCHI"},50);
   doc("09",{num:"1",idsito:"A-2",loc:"AULA PIANO TERRA"},85); doc("08",{idsito:"A-2",ndisp:"7 PERSONE PRESENTI AL MOMENTO DELLA SCOSSA"},88);
   return {eventi:[{id:"EV-DEMO", nome:"SISMA SARDEGNA SUD", tipo:"Esercitazione", luogo:"CAGLIARI", stato:"aperto"},{id:"EV-OLD", nome:"TERREMOTO CAGLIARI", tipo:"Esercitazione", luogo:"CAGLIARI", stato:"chiuso", inizio:"2026-12-16T08:00"}],
+          pers: demoPers(ora),
           ev: /[?&]standby/.test(location.search) ? "" : SCELTO==="EV-OLD" ? "EV-OLD" : "EV-DEMO", docs: SCELTO==="EV-OLD" ? [] : D,
           imp: S.imp && S.imp._demo ? S.imp : {_demo:1, ambito:"REGIONALE", arrivi:{"SAR-01 NU": ora-20*60e3}, partenze:{"SAR-01 CA": ora-70*60e3, "USAR-M LAZIO": ora-5*3600e3}, conferme:{"SAR-01 CA": ora-10*60e3}}, visore:""};
 }
