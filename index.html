@@ -523,7 +523,7 @@ function chiediPin(err){
 }
 function passoPin(err){
   $("#lgCorpo").innerHTML = `<p style="text-align:center">Quadro di situazione per il management.<br>Accesso riservato: inserisci il PIN.</p>
-    <div class="fld"><label for="lgP">PIN</label><input class="in" id="lgP" type="password" inputmode="numeric" autocomplete="off"></div>
+    <div class="fld"><label for="lgP">PIN</label><input class="in" id="lgP" type="password" autocomplete="off"></div>
     <div id="lgE" style="color:#ff8a80;font-size:.85rem;min-height:1.2rem">${esc(err||"")}</div>
     <button class="btn r" id="lgOk" style="width:100%;margin-top:.3rem">AVANTI</button>`;
   const vai = async()=>{ const pin=$("#lgP").value.trim(); if(!pin) return $("#lgE").textContent="Inserisci il PIN";
