@@ -37,6 +37,7 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:.9rem 1.1rem;padding:.
 .meteo .wpos{all:unset;cursor:pointer;display:block;padding:.1rem .3rem;margin:-.1rem -.3rem;border-radius:.4rem;font-size:.78rem}
 .meteo .wpos:hover,.meteo .wpos:focus-visible{background:#22303e;outline:1px solid #7fb8ff}
 .meteo .wpos .man{color:#ffb300;font-weight:700}
+.meteo .wpos b{display:inline-block;max-width:13rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 .meteo a.wl{color:#7fb8ff;font-size:.72rem;text-decoration:none;display:block}.meteo a.wl:hover{text-decoration:underline}
 .meteo.carica{opacity:.55}.meteo .wr{color:#ffb300;font-weight:800}
 .sp{flex:1 1 1rem}
@@ -250,7 +251,7 @@ body.parete .solo-op{display:none!important}
    CONFIG.API_URL → motore Apps Script "USAR-SITREP – MOTORE"
    Senza API_URL (o con ?demo nell'indirizzo) mostra dati di esempio.
    ===================================================================== */
-const VERSIONE = "2.2.1", REVISIONE = "23/12/2026";
+const VERSIONE = "2.2.2", REVISIONE = "23/12/2026";
 const CONFIG = { API_URL:"https://script.google.com/macros/s/AKfycbz71lFPLRZFelJ5A7ODc9TL76IUJFgTdw7J5MqYdP0Pn49jD9in5df-xJhp8UTY9h7Z/exec" , SGO_URL:"https://usarsardegna.github.io/sgo-usar/" };
 const DEMO = !CONFIG.API_URL || /[?&]demo/.test(location.search);
 const $ = (s,r=document)=>r.querySelector(s), $$ = (s,r=document)=>[...r.querySelectorAll(s)];
@@ -539,6 +540,17 @@ function disegnaReport(){
 let MET = {k:"", t:0};
 // posizione del meteo scelta su questo dispositivo (non tocca SGO né il motore): {lat, lon, nome, da:"gps"|"man"}
 let MPOS = null; try{ MPOS = JSON.parse(localStorage.getItem("sitrep.meteoPos")||"null"); }catch(e){}
+// nome del luogo dalle coordinate (comune e provincia); se non risponde resta il nome generico
+async function luogoDa(lat, lon){
+  if(DEMO) return "";
+  const conTempo = (u, ms=6000) => Promise.race([fetch(u).then(r=>r.json()), new Promise((_,no)=>setTimeout(()=>no(new Error("tempo")), ms))]);
+  try{ const g = await conTempo(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=it`);
+    const c = g.city || g.locality, pr = ((g.localityInfo||{}).administrative||[]).find(a=>a.adminLevel===6);
+    if(c) return (c + (pr && pr.name && !pr.name.includes(c) ? " ("+pr.name.replace(/^(Provincia|Città metropolitana) d[i']\s*/i,"")+")" : "")).toUpperCase(); }catch(e){}
+  try{ const g = await conTempo(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=it&lat=${lat}&lon=${lon}`), a = g.address||{};
+    const c = a.city || a.town || a.village || a.hamlet || a.municipality; if(c) return (c + (a.county ? " ("+a.county.replace(/^(Provincia|Città metropolitana) d[i']\s*/i,"")+")" : "")).toUpperCase(); }catch(e){}
+  return "";
+}
 function salvaMPos(p){ MPOS = p; try{ p ? localStorage.setItem("sitrep.meteoPos", JSON.stringify(p)) : localStorage.removeItem("sitrep.meteoPos"); }catch(e){} MET.k = ""; meteo(true); }
 // stesse icone e stesse soglie di SGO USAR e della suite
 const WMO={0:["☀️","Sereno"],1:["🌤️","Poco nuvoloso"],2:["⛅","Parz. nuvoloso"],3:["☁️","Coperto"],45:["🌫️","Nebbia"],48:["🌫️","Nebbia"],
@@ -587,11 +599,12 @@ function finestraMeteo(){
   o.querySelector("#mpGps").onclick = e => { const b = e.target;
     if(!navigator.geolocation) return msg("Questo dispositivo non dà la posizione: scrivi le coordinate.");
     lavora(b,"Cerco la posizione…");
-    navigator.geolocation.getCurrentPosition(g=>{ salvaMPos({lat:g.coords.latitude, lon:g.coords.longitude, nome:"La mia posizione", da:"gps"}); o.remove(); toast("Meteo sulla tua posizione"); },
+    navigator.geolocation.getCurrentPosition(async g=>{ const la = g.coords.latitude, lo = g.coords.longitude; b.textContent = "⏳ Cerco il nome del luogo…";
+      const nome = await luogoDa(la, lo); salvaMPos({lat:la, lon:lo, nome: nome || "La mia posizione", da:"gps"}); o.remove(); toast("Meteo sulla tua posizione"+(nome?": "+nome:"")); },
       err=>{ b.disabled=false; b.textContent=b.dataset.orig; msg(err.code===1 ? "Permesso negato: consenti la posizione nel browser o scrivi le coordinate." : "Posizione non trovata: riprova all'aperto o scrivi le coordinate."); },
       {enableHighAccuracy:true, timeout:15000, maximumAge:60000}); };
   const vai = async () => { const t = o.querySelector("#mpTxt").value.trim(), b = o.querySelector("#mpOk"); if(!t) return msg("Scrivi coordinate o una località.");
-    const c = coord(t); if(c){ salvaMPos({lat:c[0], lon:c[1], nome:"Posizione scelta", da:"man"}); o.remove(); return toast("Meteo aggiornato"); }
+    const c = coord(t); if(c){ lavora(b,"Cerco…"); const nome = await luogoDa(c[0], c[1]); salvaMPos({lat:c[0], lon:c[1], nome: nome || "Posizione scelta", da:"man"}); o.remove(); return toast("Meteo aggiornato"+(nome?": "+nome:"")); }
     if(DEMO) return msg("In demo si possono usare solo le coordinate.");
     lavora(b,"Cerco…");
     try{ const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=it&country=IT&name="+encodeURIComponent(t))).json(), r = (g.results||[])[0];
